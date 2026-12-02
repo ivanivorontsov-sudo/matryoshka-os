@@ -109,11 +109,21 @@ class Canvas(QWidget):
         desk = T.current()["paper"] if self.pageless else T.current()["bg_desk"]
         p.fillRect(self.rect(), QColor(desk))
         clip = event.rect()
+        view = getattr(self, "view", None)
+        if view is not None and hasattr(view, "viewport"):
+            from PyQt6.QtCore import QRect
+            vis = QRect(view.horizontalScrollBar().value() - 8, view.verticalScrollBar().value() - 8,
+                        view.viewport().width() + 16, view.viewport().height() + 16)
+            clip = clip.intersected(vis)
         dpr = self.devicePixelRatioF()
+        painted = 0
         for k, page in enumerate(self.pages):
             r = self.rects[k]
             if not r.intersects(QRectF(clip)):
                 continue
+            painted += 1
+            if painted > 8:
+                break
             key = (k, round(self.zoom, 3), self.markup, dpr)
             img = self.cache.get(key)
             if img is None:

@@ -507,6 +507,8 @@ class BookView(Bound, QWidget):
             sort.addAction(name.capitalize(), lambda n=name: self._sort_custom(n))
         menu.addSeparator()
         menu.addAction("Проверка формул (аудит)", self._audit)
+        menu.addAction("Проверка совместимости…", lambda: self.window._compat())
+        menu.addAction("Умная вставка таблицы", self._smart_paste)
         stats = menu.addMenu("Анализ данных")
         for text, kind in (("Описательная статистика", "описательная"), ("Корреляция", "корреляция"),
                            ("Регрессия (первый столбец — Y)", "регрессия"), ("t-тест (два столбца)", "t-тест"),
@@ -564,6 +566,12 @@ class BookView(Bound, QWidget):
         c1, r1, c2, r2 = box
         refs = ["%s%d:%s%d" % (_col(c), r1, _col(c), r2) for c in range(c1, c2 + 1)]
         self.run(lambda: target(self.session.doc).analyze(kind, refs, sheet))
+
+    def _smart_paste(self):
+        grid, sheet = self._current()
+        if grid is None:
+            return
+        grid.paste_clipboard()
 
     def _audit(self):
         doc = target(self.session.doc)
@@ -871,6 +879,10 @@ class MainWindow(QMainWindow):
         self._add_tab(session, path=session.path)
         from .commands import bind
         bind(self)
+        self._recover_timer = QTimer(self)
+        self._recover_timer.timeout.connect(self._autosave)
+        self._recover_timer.start(30000)
+        QTimer.singleShot(0, self._offer_recover)
 
     def _menu(self):
         file_menu = self.menuBar().addMenu("Файл")
@@ -883,6 +895,8 @@ class MainWindow(QMainWindow):
             ("Сохранить как…", self.save_as),
             ("Экспорт PDF…", self.pdf),
             ("Объединить PDF…", self._merge_pdf),
+            ("Проверка совместимости…", self._compat),
+            ("Восстановить после сбоя…", self._recover_dialog),
             ("Закрыть вкладку", self._close_current),
             ("Выход", self.close),
         )
@@ -1002,6 +1016,71 @@ class MainWindow(QMainWindow):
     def _commands(self):
         from .commands import Palette
         Palette(self).exec()
+
+    def _compat(self):
+        from . import compat
+        try:
+            issues = compat.inspect(target(self.session.doc))
+            text = compat.report(issues)
+        except Exception as exc:
+            QMessageBox.warning(self, "Проверка совместимости", str(exc))
+            return
+        QMessageBox.information(self, "Проверка совместимости", text)
+
+    def _autosave(self):
+        try:
+            from . import recover
+            recover.save(self.session)
+        except Exception:
+            pass
+
+    def _offer_recover(self):
+        if os.environ.get("QT_QPA_PLATFORM") == "offscreen" and os.environ.get("MATRYOSHKA_RECOVER_PROMPT") != "1":
+            return
+        self._recover_dialog(auto=True)
+
+    def _recover_dialog(self, auto=False):
+        from . import recover
+        items = recover.pending()
+        if not items:
+            if not auto:
+                QMessageBox.information(self, "Восстановление", "Черновиков после сбоя нет.")
+            return
+        names = []
+        for it in items:
+            title = it.get("path") or ("несохранённый " + {"letter": "документ", "book": "книга", "deck": "презентация"}.get(it.get("kind"), "файл"))
+            names.append("%s (%s)" % (title, it.get("saved", "")))
+        if auto:
+            msg = "Найден%s черновик%s после сбоя. Открыть?\n\n%s" % (
+                "" if len(items) == 1 else "о %d" % len(items),
+                "" if len(items) == 1 else "а",
+                "\n".join(names[:8]))
+        else:
+            msg = "Выберите черновик для восстановления:\n\n%s" % "\n".join(names)
+        box = QMessageBox(self)
+        box.setWindowTitle("Восстановление после сбоя")
+        box.setText(msg)
+        box.setStandardButtons(QMessageBox.StandardButton.Open | QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel)
+        box.button(QMessageBox.StandardButton.Open).setText("Открыть")
+        box.button(QMessageBox.StandardButton.Discard).setText("Удалить черновики")
+        box.button(QMessageBox.StandardButton.Cancel).setText("Позже")
+        got = box.exec()
+        if got == QMessageBox.StandardButton.Discard:
+            for it in items:
+                recover.clear(entry_id=it["id"])
+            return
+        if got != QMessageBox.StandardButton.Open:
+            return
+        from .session import Session
+        from .book import Book
+        from .letter import Letter
+        from .deck import Deck
+        cls = {"book": Book, "letter": Letter, "deck": Deck}
+        for it in items:
+            raw, meta = recover.load_bytes(it["id"])
+            kind = meta.get("kind") or "letter"
+            sess = Session(cls[kind].from_bytes(raw), meta.get("path"))
+            self._add_tab(sess, path=meta.get("path"))
 
     def _merge_pdf(self):
         from .pdftools import merge, PdfError

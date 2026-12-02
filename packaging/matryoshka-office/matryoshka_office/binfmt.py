@@ -66,6 +66,258 @@ def _grpprl(data):
     return out
 
 
+
+ICO = {1: "000000", 2: "0000FF", 3: "00FFFF", 4: "00FF00", 5: "FF00FF", 6: "FF0000", 7: "FFFF00",
+       8: "FFFFFF", 9: "000080", 10: "008080", 11: "008000", 12: "800080", 13: "800000", 14: "808000",
+       15: "808080", 16: "C0C0C0"}
+
+
+def _sttbf_fonts(data):
+    if len(data) < 4:
+        return []
+    pos = 0
+    extended = _u16(data, 0) == 0xFFFF
+    if extended:
+        pos = 2
+    if pos + 4 > len(data):
+        return []
+    count = _u16(data, pos)
+    extra = _u16(data, pos + 2)
+    pos += 4
+    names = []
+    for _ in range(count):
+        if pos >= len(data):
+            break
+        if extended:
+            if pos + 2 > len(data):
+                break
+            cch = _u16(data, pos)
+            pos += 2
+            chunk = data[pos:pos + (cch * 2 if pos + cch * 2 <= len(data) else cch)]
+            name = _ffn_name(data[pos - 0 if False else pos:pos + max(cch, cch * 2) + 2])
+            if not name:
+                name = _ffn_name(data[pos:pos + cch + extra + 80])
+            if pos + cch <= len(data) and cch > 32 and (cch % 2 == 1 or data[pos] + 1 == cch):
+                chunk = data[pos:pos + cch]
+                name = _ffn_name(chunk)
+                pos += cch + extra
+            elif pos + cch * 2 <= len(data):
+                chunk = data[pos:pos + cch * 2]
+                name = _ffn_name(chunk) or chunk.decode("utf-16-le", "replace").split("\x00")[0].strip()
+                pos += cch * 2 + extra
+            else:
+                pos = len(data)
+            if name:
+                names.append(name)
+        else:
+            cch = data[pos]
+            pos += 1
+            chunk = data[pos:pos + cch]
+            name = _ffn_name(chunk) or chunk.decode("latin-1", "replace").split("\x00")[0].strip()
+            pos += cch + extra
+            if name:
+                names.append(name)
+    return names
+
+
+def _ffn_name(chunk):
+    if not chunk:
+        return ""
+    for offset in (40, 39, 37, 17, 6, 0):
+        if offset >= len(chunk):
+            continue
+        rest = chunk[offset:]
+        name = ""
+        if len(rest) >= 4 and rest[1] == 0:
+            name = rest.decode("utf-16-le", "replace").split("\x00")[0].strip()
+        if not name:
+            name = rest.split(b"\x00")[0].decode("latin-1", "replace").strip()
+        name = "".join(ch for ch in name if ch.isprintable())
+        if len(name) >= 2 and not name.isdigit():
+            return name
+    return ""
+
+
+def _chp_style(props, fonts):
+    style = {}
+    if 0x0835 in props:
+        style["bold"] = props[0x0835][:1] not in (b"", b"\x00", b"\x80")
+    if 0x0836 in props:
+        style["italic"] = props[0x0836][:1] not in (b"", b"\x00", b"\x80")
+    if 0x0837 in props:
+        style["strike"] = props[0x0837][:1] not in (b"", b"\x00", b"\x80")
+    if 0x2A3E in props:
+        style["underline"] = props[0x2A3E][:1] not in (b"", b"\x00")
+    if 0x4A43 in props and len(props[0x4A43]) >= 2:
+        hps = _u16(props[0x4A43], 0)
+        if hps:
+            style["size"] = hps / 2.0
+    ftc = None
+    for sprm in (0x4A4F, 0x4A51, 0x4A50):
+        if sprm in props and len(props[sprm]) >= 2:
+            ftc = _u16(props[sprm], 0)
+            break
+    if ftc is not None and 0 <= ftc < len(fonts):
+        style["name"] = fonts[ftc]
+    if 0x6870 in props and len(props[0x6870]) >= 4:
+        r, g, b = props[0x6870][0], props[0x6870][1], props[0x6870][2]
+        if (r, g, b) != (0, 0, 0) or props[0x6870][3] == 0:
+            style["color"] = "%02X%02X%02X" % (r, g, b)
+    elif 0x2A0E in props and props[0x2A0E]:
+        ico = props[0x2A0E][0]
+        if ico in ICO:
+            style["color"] = ICO[ico]
+    return style
+
+
+def _pic_from_sprms(props, stream):
+    if not stream:
+        return None
+    operand = props.get(0x6A03) or props.get(0x6A02)
+    if not operand or len(operand) < 4:
+        return None
+    fc = _u32(operand, 0)
+    return _extract_pic(stream, fc)
+
+
+def _extract_pic(stream, fc):
+    if fc < 0 or fc + 8 > len(stream):
+        return None
+    lcb = _u32(stream, fc)
+    cbh = _u16(stream, fc + 4)
+    if lcb < 8 or lcb > len(stream) - fc:
+        return _blip_in(stream, fc, min(len(stream), fc + 1_000_000))
+    end = fc + lcb
+    header = cbh if 8 <= cbh < lcb else 68
+    return _blip_in(stream, fc + header, end) or _blip_in(stream, fc, end)
+
+
+def _blip_in(data, start, end):
+    region = data[start:end]
+    png = region.find(b"\x89PNG\r\n\x1a\n")
+    if png >= 0:
+        return "png", _until_png_end(region[png:])
+    jpg = region.find(b"\xff\xd8\xff")
+    if jpg >= 0:
+        stop = region.find(b"\xff\xd9", jpg)
+        blob = region[jpg:stop + 2] if stop > jpg else region[jpg:]
+        if len(blob) > 20:
+            return "jpg", blob
+    pos = start
+    while pos + 8 <= end:
+        try:
+            ver_inst, rtype, length = __import__("struct").unpack_from("<HHI", data, pos)
+        except Exception:
+            break
+        body = pos + 8
+        if body + length > end or length < 0 or length > 20_000_000:
+            pos += 1
+            continue
+        if rtype in (0xF01D, 0xF02A) and length > 16:
+            blob = _blip_payload(data[body:body + length], "jpg")
+            if blob:
+                return "jpg", blob
+        if rtype == 0xF01E and length > 16:
+            blob = _blip_payload(data[body:body + length], "png")
+            if blob:
+                return "png", blob
+        pos = body + length if (ver_inst & 0x0F) == 0x0F or rtype >= 0xF000 else pos + 1
+    return None
+
+
+def _blip_payload(body, kind):
+    sig = b"\x89PNG\r\n\x1a\n" if kind == "png" else b"\xff\xd8\xff"
+    at = body.find(sig)
+    if at >= 0:
+        data = body[at:]
+        if kind == "png":
+            return _until_png_end(data)
+        stop = data.find(b"\xff\xd9")
+        return data[:stop + 2] if stop > 0 else data
+    for skip in (17, 33, 16, 32):
+        if skip < len(body) and body[skip:skip + 3] == (b"\xff\xd8\xff" if kind == "jpg" else b"\x89PN"):
+            return body[skip:] if kind == "png" else body[skip:]
+    return None
+
+
+def _until_png_end(data):
+    import struct
+    if len(data) < 24:
+        return data
+    pos = 8
+    while pos + 12 <= len(data):
+        n = struct.unpack_from(">I", data, pos)[0]
+        typ = data[pos + 4:pos + 8]
+        pos += 12 + n
+        if typ == b"IEND":
+            return data[:pos]
+    return data
+
+
+def _collect_blips(data, start=0, end=None):
+    end = len(data) if end is None else end
+    out = []
+    pos = start
+    import struct
+    while pos + 8 <= end:
+        try:
+            ver_inst, rtype, length = struct.unpack_from("<HHI", data, pos)
+        except struct.error:
+            break
+        body = pos + 8
+        if length < 0 or body + length > end:
+            break
+        if rtype in (0xF01D, 0xF02A, 0xF01E, 0xF01F):
+            kind = "png" if rtype == 0xF01E else ("jpg" if rtype in (0xF01D, 0xF02A) else None)
+            if kind:
+                blob = _blip_payload(data[body:body + length], kind)
+                if blob:
+                    out.append((kind, blob))
+        if (ver_inst & 0x0F) == 0x0F:
+            out.extend(_collect_blips(data, body, body + length))
+            pos = body + length
+            continue
+        pos = body + length
+    if not out:
+        region = data[start:end]
+        i = 0
+        while True:
+            a, b = region.find(b"\x89PNG\r\n\x1a\n", i), region.find(b"\xff\xd8\xff", i)
+            hits = [x for x in (a, b) if x >= 0]
+            if not hits:
+                break
+            at = min(hits)
+            if at == a:
+                blob = _until_png_end(region[at:])
+                out.append(("png", blob))
+                i = at + max(16, len(blob))
+            else:
+                stop = region.find(b"\xff\xd9", at)
+                blob = region[at:stop + 2] if stop > at else region[at:at + 64]
+                if len(blob) > 20:
+                    out.append(("jpg", blob))
+                i = at + max(16, len(blob))
+    return out
+
+
+def _ppt_fonts(data):
+    names = []
+    for ver, inst, rtype, body, length, depth in _records(data, 0, len(data)):
+        if rtype != 0x0FB7 or length < 20:
+            continue
+        chunk = data[body:body + length]
+        name = ""
+        for off in (28, 20, 16, 32, 40):
+            if off + 4 <= len(chunk):
+                s = chunk[off:].decode("utf-16-le", "replace").split("\x00")[0].strip()
+                s = "".join(ch for ch in s if ch.isprintable())
+                if len(s) >= 2:
+                    name = s
+                    break
+        if name and name not in names:
+            names.append(name)
+    return names
+
 class Doc:
     def __init__(self, raw):
         ole = _ole(raw)
@@ -100,6 +352,8 @@ class Doc:
         self.fclcb = [(_u32(wd, pos + 2 + i * 8), _u32(wd, pos + 6 + i * 8)) for i in range(cb)]
         self.pieces = self._pieces()
         self.papx = self._papx()
+        self.chpx = self._chpx()
+        self.font_table = self._font_table()
 
     def _word6(self):
         wd = self.wd
@@ -114,6 +368,8 @@ class Doc:
         self.word6 = chunk.decode(codepage, "replace")
         self.pieces = []
         self.papx = []
+        self.chpx = []
+        self.font_table = []
 
     def _pieces(self):
         fc, lcb = self.fclcb[33]
@@ -174,6 +430,109 @@ class Doc:
                 runs.append((fcs[j], fcs[j + 1], istd, props))
         runs.sort()
         return runs
+
+
+    def _plc_fkp(self, index, kind):
+        if index >= len(self.fclcb):
+            return []
+        fc, lcb = self.fclcb[index]
+        if not lcb:
+            return []
+        plc = self.tbl[fc:fc + lcb]
+        if len(plc) < 8:
+            return []
+        n = (len(plc) - 4) // 8
+        runs = []
+        for i in range(n):
+            pn = _u32(plc, (n + 1) * 4 + i * 4) & 0x3FFFFF
+            page = self.wd[pn * 512:(pn + 1) * 512]
+            if len(page) < 512:
+                continue
+            crun = page[511]
+            fcs = [_u32(page, j * 4) for j in range(crun + 1)]
+            for j in range(crun):
+                if kind == "chp":
+                    off = page[(crun + 1) * 4 + j] * 2
+                    props = {}
+                    if off and off < 511:
+                        cbv = page[off]
+                        props = _grpprl(page[off + 1:off + 1 + cbv])
+                    runs.append((fcs[j], fcs[j + 1], props))
+                else:
+                    off = page[(crun + 1) * 4 + j * 13] * 2
+                    props, istd = {}, 0
+                    if off:
+                        cbv = page[off]
+                        if cbv == 0:
+                            length = page[off + 1] * 2
+                            body = page[off + 2:off + 2 + length]
+                        else:
+                            length = cbv * 2 - 1
+                            body = page[off + 1:off + 1 + length]
+                        if len(body) >= 2:
+                            istd = _u16(body, 0)
+                            props = _grpprl(body[2:])
+                    runs.append((fcs[j], fcs[j + 1], istd, props))
+        runs.sort()
+        return runs
+
+    def _chpx(self):
+        runs = self._plc_fkp(11, "chp")
+        if not runs:
+            runs = self._plc_fkp(12, "chp")
+        return runs
+
+    def _font_table(self):
+        for index in (15, 14, 16, 17):
+            if index >= len(self.fclcb):
+                continue
+            fc, lcb = self.fclcb[index]
+            if lcb >= 6:
+                names = _sttbf_fonts(self.tbl[fc:fc + lcb])
+                if names:
+                    return names
+        return []
+
+    def _chp_props(self, cp):
+        fc = self._fc_of(cp)
+        if fc is None or not self.chpx:
+            return {}
+        lo, hi = 0, len(self.chpx) - 1
+        while lo <= hi:
+            mid = (lo + hi) // 2
+            a, b, props = self.chpx[mid]
+            if fc < a:
+                hi = mid - 1
+            elif fc >= b:
+                lo = mid + 1
+            else:
+                return props
+        return {}
+
+    def fonts(self):
+        return list(self.font_table)
+
+    def char_style(self, cp):
+        return _chp_style(self._chp_props(cp), self.font_table)
+
+    def pictures(self):
+        return list(self._iter_pictures())
+
+    def _iter_pictures(self):
+        text = self.text()
+        seen = set()
+        for cp, ch in enumerate(text):
+            if ch != "\x01":
+                continue
+            props = self._chp_props(cp)
+            blob = _pic_from_sprms(props, self.data) or _pic_from_sprms(props, self.wd)
+            if blob is None:
+                continue
+            key = (blob[0], len(blob[1]), hash(blob[1][:64]))
+            if key in seen:
+                continue
+            seen.add(key)
+            yield cp, blob[0], blob[1]
 
     def _fc_of(self, cp):
         for a, b, start, compressed in self.pieces:
@@ -311,23 +670,55 @@ def doc_blocks(raw):
     return _guard(lambda r: Doc(r).blocks(), raw)
 
 
+def doc_fonts(raw):
+    return _guard(lambda r: Doc(r).fonts(), raw)
+
+
+def doc_pictures(raw):
+    return _guard(lambda r: [(ext, blob) for _cp, ext, blob in Doc(r).pictures()], raw)
+
+
 def doc_to_letter(raw):
     from .letter import Letter
-    blocks = doc_blocks(raw)
+    doc = _guard(lambda r: Doc(r), raw)
+    blocks = doc.blocks()
+    styles = []
+    text = doc.text()
+    start = 0
+    for i, ch in enumerate(text + "\r"):
+        if ch in "\r\x07" or i == len(text):
+            if start < i:
+                styles.append(doc.char_style(start))
+            start = i + 1
     L = Letter.new()
     first = True
+    para_i = 0
+    pic_iter = list(doc.pictures())
+    pic_used = 0
     for b in blocks:
         if b[0] == "p":
-            text, istd = b[1], b[2]
+            paragraph, istd = b[1], b[2]
             if first:
-                L.set_paragraph_text(0, text)
+                L.set_paragraph_text(0, paragraph)
                 idx = 0
                 first = False
             else:
                 idx = len(L.paragraphs())
-                L.insert_paragraph(idx, text)
-            if 1 <= istd <= 9 and text.strip():
+                L.insert_paragraph(idx, paragraph)
+            if 1 <= istd <= 9 and paragraph.strip():
                 L.set_style(idx, "Heading%d" % istd)
+            st = styles[para_i] if para_i < len(styles) else (doc.char_style(0) if doc.font_table or doc.chpx else {})
+            if st:
+                L.set_font(idx, name=st.get("name"), size=st.get("size"), bold=st.get("bold") or None,
+                           italic=st.get("italic") or None, underline=st.get("underline") or None,
+                           color=st.get("color"))
+            elif doc.font_table:
+                L.set_font(idx, name=doc.font_table[0])
+            para_i += 1
+            while pic_used < len(pic_iter):
+                L = _insert_pic(L, idx, pic_iter[pic_used])
+                pic_used += 1
+                break
         elif b[0] == "pagebreak":
             if first:
                 first = False
@@ -342,7 +733,27 @@ def doc_to_letter(raw):
                 first = False
             L.insert_table(len(L.paragraphs()) - 1, len(data), width, data)
             L.insert_paragraph(len(L.paragraphs()), "")
+    while pic_used < len(pic_iter):
+        L = _insert_pic(L, max(0, len(L.paragraphs()) - 1), pic_iter[pic_used])
+        pic_used += 1
     return L
+
+
+def _insert_pic(letter, index, item):
+    import os
+    import tempfile
+    cp, ext, blob = item if len(item) == 3 else (None, item[0], item[1])
+    fd, path = tempfile.mkstemp(suffix="." + ext)
+    try:
+        os.write(fd, blob)
+        os.close(fd)
+        letter.insert_image(index, path, width_mm=50)
+    finally:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+    return letter
 
 
 def _records(data, pos, end, depth=0):
@@ -385,6 +796,15 @@ def ppt_slides(raw):
         if ole.exists("EncryptedSummary"):
             raise BinaryError("презентация зашифрована паролем")
         data = ole.openstream("PowerPoint Document").read()
+        extra_blips = []
+        for stream_name in ("Pictures", "Picture"):
+            if ole.exists(stream_name):
+                rawp = ole.openstream(stream_name).read()
+                extra_blips.extend(_collect_blips(rawp))
+                if not extra_blips:
+                    got = _blip_in(rawp, 0, len(rawp))
+                    if got:
+                        extra_blips.append(got)
     finally:
         ole.close()
     lists = []
@@ -424,16 +844,74 @@ def ppt_slides(raw):
     if not has_text and any(sl["title"] or sl["body"] or sl["other"] for sl in drawn):
         if len(best) and len(drawn) > len(best):
             drawn = drawn[-len(best):]
-        return drawn
-    return best
+        chosen = drawn
+    else:
+        chosen = best
+    fonts = _ppt_fonts(data)
+    blips = _collect_blips(data) + extra_blips
+    for sl in chosen:
+        sl.setdefault("fonts", fonts)
+        sl.setdefault("pictures", [])
+    if blips:
+        if len(chosen) <= 1:
+            if chosen:
+                chosen[0]["pictures"] = blips
+        else:
+            for i, sl in enumerate(chosen):
+                sl["pictures"] = [blips[i]] if i < len(blips) else []
+            if len(blips) > len(chosen):
+                chosen[-1]["pictures"].extend(blips[len(chosen):])
+    return chosen
+
+
+def ppt_fonts(raw):
+    slides = _guard(ppt_slides, raw)
+    for s in slides:
+        if s.get("fonts"):
+            return list(s["fonts"])
+    return []
+
+
+def ppt_pictures(raw):
+    out = []
+    for s in _guard(ppt_slides, raw):
+        out.extend(s.get("pictures") or [])
+    return out
 
 
 def ppt_to_deck(raw):
     from .deck import Deck
     slides = _guard(ppt_slides, raw)
     D = Deck.new()
-    for s in slides:
+    for i, s in enumerate(slides):
         title = " ".join(s["title"])[:250]
         body = "\n".join(s["body"] + s["other"])[:5000]
         D.add_slide("заголовок и текст" if body else "заголовок", title, body)
+        fonts = s.get("fonts") or []
+        if fonts:
+            for shape_index in range(len(D._slide(i).shapes)):
+                try:
+                    D.set_font(i, shape_index, name=fonts[0])
+                except Exception:
+                    continue
+                break
+        top = 1.5
+        for ext, blob in s.get("pictures") or []:
+            _deck_pic(D, i, ext, blob, top)
+            top += 2.2
     return D, len(slides)
+
+
+def _deck_pic(deck, index, ext, blob, top):
+    import os
+    import tempfile
+    fd, path = tempfile.mkstemp(suffix="." + ext)
+    try:
+        os.write(fd, blob)
+        os.close(fd)
+        deck.add_picture(index, path, left=6.5, top=top, width=2.8)
+    finally:
+        try:
+            os.remove(path)
+        except OSError:
+            pass

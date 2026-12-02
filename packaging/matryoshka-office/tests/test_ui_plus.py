@@ -16,7 +16,7 @@ from matryoshka_office.session import new
 
 class ThemeTests(unittest.TestCase):
     def test_version(self):
-        self.assertEqual(__version__, "1.1.0")
+        self.assertEqual(__version__, "1.2.0")
 
     def test_contrast_aa(self):
         for name, pal in (("dark", theme.DARK), ("light", theme.LIGHT)):

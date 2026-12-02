@@ -75,6 +75,10 @@ class Deck:
         self.__dict__.clear()
         self.__dict__.update(fresh.__dict__)
 
+    def compatibility(self):
+        from . import compat
+        return compat.inspect(self)
+
     def save_bytes(self):
         if not self.dirty:
             return getattr(self, "source", self.raw)

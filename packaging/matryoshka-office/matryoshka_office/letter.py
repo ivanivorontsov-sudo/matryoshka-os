@@ -82,6 +82,10 @@ class Letter:
     def from_bytes(cls, raw):
         return cls(raw)
 
+    def compatibility(self):
+        from . import compat
+        return compat.inspect(self)
+
     def xml(self, name):
         if name not in self.trees:
             data = self.opc.get(name)

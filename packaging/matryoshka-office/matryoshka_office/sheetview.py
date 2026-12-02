@@ -7,7 +7,7 @@
 import datetime as _dt
 
 from PyQt6.QtCore import QAbstractTableModel, QModelIndex, Qt
-from PyQt6.QtGui import QBrush, QColor, QFont
+from PyQt6.QtGui import QBrush, QColor, QFont, QKeySequence
 from PyQt6.QtWidgets import (QAbstractItemView, QApplication, QHeaderView, QMenu, QStyle, QStyledItemDelegate,
                              QStyleOptionViewItem, QTableView)
 
@@ -45,6 +45,40 @@ def rich_html(value):
         else:
             parts.append(escape(str(block)).replace("\n", "<br>"))
     return "".join(parts)
+
+
+def html_to_parts(html):
+    from PyQt6.QtGui import QTextDocument
+    doc = QTextDocument()
+    doc.setHtml(html or "")
+    parts = []
+    block = doc.begin()
+    while block.isValid():
+        it = block.begin()
+        while not it.atEnd():
+            frag = it.fragment()
+            if frag.isValid() and frag.text():
+                fmt = frag.charFormat()
+                color = fmt.foreground().color()
+                hexcol = None
+                if color.isValid() and color.alpha() and color.name().lower() not in ("#000000", "#000"):
+                    hexcol = color.name().upper()
+                size = fmt.fontPointSize()
+                parts.append((frag.text().replace("\u2028", "\n"), {
+                    "bold": bool(fmt.fontWeight() >= 700 or fmt.font().bold()),
+                    "italic": bool(fmt.fontItalic()),
+                    "underline": bool(fmt.fontUnderline()),
+                    "strike": bool(fmt.fontStrikeOut()),
+                    "color": hexcol,
+                    "size": float(size) if size else None,
+                    "name": fmt.fontFamily() or None,
+                }))
+            it += 1
+        block = block.next()
+        if block.isValid() and parts:
+            t, f = parts[-1]
+            parts[-1] = (t + "\n", f)
+    return parts
 
 OPS = {
     "greaterThan": lambda v, a, b: v > a, "lessThan": lambda v, a, b: v < a,
@@ -171,16 +205,23 @@ class SheetModel(QAbstractTableModel):
         return None
 
     def setData(self, index, value, role=Qt.ItemDataRole.EditRole):
-        if role != Qt.ItemDataRole.EditRole:
-            return False
         addr = "%s%d" % (col_letter(index.column() + 1), index.row() + 1)
-        self.book.set_cell(addr, value, self.name)
-        try:
-            self.book.evaluate()
-        except Exception:  # noqa: BLE001
-            pass
-        self._cf = None
-        self.dataChanged.emit(self.index(0, 0), self.index(self.nrows - 1, self.ncols - 1))
+        if role == RICH_ROLE:
+            self.book.set_rich(addr, value, self.name)
+        elif role == Qt.ItemDataRole.EditRole:
+            self.book.set_cell(addr, value, self.name)
+        else:
+            return False
+        if self.book.has_formulas():
+            try:
+                self.book.evaluate()
+            except Exception:  # noqa: BLE001
+                pass
+            self._cf = None
+            self.dataChanged.emit(self.index(0, 0), self.index(self.nrows - 1, self.ncols - 1))
+        else:
+            self._cf = None
+            self.dataChanged.emit(index, index)
         return True
 
     # --- условное форматирование
@@ -269,6 +310,46 @@ class CellDelegate(QStyledItemDelegate):
         super().__init__(grid)
         self.grid = grid
 
+    def createEditor(self, parent, option, index):
+        html = index.data(RICH_ROLE)
+        if not html:
+            return super().createEditor(parent, option, index)
+        from PyQt6.QtWidgets import QTextEdit
+        edit = QTextEdit(parent)
+        edit.setAcceptRichText(True)
+        edit.setTabChangesFocus(True)
+        edit.installEventFilter(self)
+        return edit
+
+    def eventFilter(self, obj, ev):
+        from PyQt6.QtCore import QEvent
+        from PyQt6.QtWidgets import QTextEdit
+        if isinstance(obj, QTextEdit) and ev.type() == QEvent.Type.KeyPress and ev.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            if ev.modifiers() & Qt.KeyboardModifier.ShiftModifier:
+                return False
+            self.commitData.emit(obj)
+            self.closeEditor.emit(obj, QStyledItemDelegate.EndEditHint.SubmitModelCache)
+            return True
+        return super().eventFilter(obj, ev)
+
+    def setEditorData(self, editor, index):
+        from PyQt6.QtWidgets import QTextEdit
+        if isinstance(editor, QTextEdit):
+            html = index.data(RICH_ROLE)
+            if html:
+                editor.setHtml(html)
+            else:
+                editor.setPlainText(index.data(Qt.ItemDataRole.EditRole) or "")
+            return
+        super().setEditorData(editor, index)
+
+    def setModelData(self, editor, model, index):
+        from PyQt6.QtWidgets import QTextEdit
+        if isinstance(editor, QTextEdit):
+            model.setData(index, html_to_parts(editor.toHtml()), RICH_ROLE)
+            return
+        super().setModelData(editor, model, index)
+
     def paint(self, painter, option, index):
         html = index.data(RICH_ROLE)
         if html:
@@ -333,6 +414,36 @@ class SheetGrid(QTableView):
         pane = ws.sheet_view.pane
         if pane is not None and pane.state == "frozen":
             pass  # QTableView не умеет закрепление; адрес показываем в строке состояния
+
+    def keyPressEvent(self, event):
+        if event.matches(QKeySequence.StandardKey.Paste if hasattr(QKeySequence, "StandardKey") else getattr(QKeySequence, "Paste", None) or QKeySequence("Ctrl+V")) or (
+            event.key() == Qt.Key.Key_V and event.modifiers() & Qt.KeyboardModifier.ControlModifier):
+            if self.paste_clipboard():
+                return
+        super().keyPressEvent(event)
+
+    def paste_clipboard(self):
+        from . import paste as P
+        cb = QApplication.clipboard()
+        if cb is None:
+            return False
+        mime = cb.mimeData()
+        text = ""
+        if mime is not None and mime.hasHtml() and "<table" in (mime.html() or "").casefold():
+            text = mime.html()
+        elif mime is not None:
+            text = mime.text() or ""
+        if not text.strip():
+            return False
+        idx = self.currentIndex()
+        if not idx.isValid():
+            idx = self.model_.index(0, 0)
+        addr = "%s%d" % (col_letter(idx.column() + 1), idx.row() + 1)
+        try:
+            msg = self.view.run(lambda: self.model_.book.paste_table(text, addr, self.model_.name))
+        except Exception:
+            return False
+        return True
 
     def _selected(self, kind):
         idx = self.selectionModel().selectedIndexes() or [self.currentIndex()]

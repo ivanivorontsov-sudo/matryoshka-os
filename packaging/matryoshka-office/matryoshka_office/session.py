@@ -116,6 +116,11 @@ class Session:
         else:
             self.doc.raw = data
             self.doc.dirty = False
+        try:
+            from . import recover
+            recover.clear(path=path)
+        except Exception:
+            pass
         return path
 
 

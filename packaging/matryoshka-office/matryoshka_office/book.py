@@ -16,6 +16,31 @@ from .engine import evaluate_xlsx
 from .opc import merge_preserve, part_bytes
 
 
+
+def _peek_xlsx(raw):
+    import zipfile
+    has_f = False
+    has_rich = False
+    try:
+        z = zipfile.ZipFile(io.BytesIO(raw))
+    except zipfile.BadZipFile:
+        return False, False
+    for name in z.namelist():
+        if not name.endswith(".xml"):
+            continue
+        if not (name.startswith("xl/worksheets/") or name.startswith("xl/sharedStrings")
+                or name == "xl/sharedStrings.xml" or name.startswith("xl/formulas")):
+            continue
+        data = z.read(name)
+        if not has_f and (b"<f " in data or b"<f>" in data or b"<f t=" in data or b"<f ref=" in data):
+            has_f = True
+        if not has_rich and (b"<rPr" in data or b"<rPh" in data):
+            has_rich = True
+        if has_f and has_rich:
+            break
+    return has_f, has_rich
+
+
 class Book:
     kind = "book"
 
@@ -26,7 +51,8 @@ class Book:
         self.raw = raw
         self.dirty = False
         self.cache = {}
-        self.wb = load_workbook(io.BytesIO(raw), keep_vba=_has(raw, "xl/vbaProject.bin"), rich_text=True)
+        self._has_formulas, has_rich = _peek_xlsx(raw)
+        self.wb = load_workbook(io.BytesIO(raw), keep_vba=_has(raw, "xl/vbaProject.bin"), rich_text=has_rich)
         self.macros = _read_macros(raw)
 
     @classmethod
@@ -73,6 +99,7 @@ class Book:
         ws = self.sheet(sheet)
         if isinstance(value, str) and value.startswith("="):
             ws[addr].value = value
+            self._has_formulas = True
         else:
             ws[addr].value = _coerce(value)
         self.dirty = True
@@ -309,9 +336,10 @@ class Book:
             return sheetplus.regression(self, refs[0], refs[1:], sheet, dest)
         raise ValueError("анализ «%s» не знаю: описательная, корреляция, t-тест, anova, регрессия" % kind)
 
-    def pivot_table(self, source, rows, values, cols=None, dest=None, sheet=None, agg="sum", at="A3"):
+    def pivot_table(self, source, rows, values, cols=None, dest=None, sheet=None, agg="sum", at="A3",
+                    filters=None, group=None, calc=None):
         from . import pivot
-        return pivot.create(self, source, rows, values, cols, dest, sheet, agg, at)
+        return pivot.create(self, source, rows, values, cols, dest, sheet, agg, at, filters, group, calc)
 
     def refresh_pivots(self, sheet=None):
         from . import pivot
@@ -329,10 +357,79 @@ class Book:
         self.dirty = True
         return "проверка данных"
 
+    def has_formulas(self):
+        if getattr(self, "_has_formulas", False):
+            return True
+        if getattr(self, "_formulas_scanned", False):
+            return False
+        for ws in self.wb.worksheets:
+            if not hasattr(ws, "_cells"):
+                continue
+            for cell in ws._cells.values():
+                v = cell.value
+                if isinstance(v, str) and v.startswith("="):
+                    self._has_formulas = True
+                    return True
+        self._formulas_scanned = True
+        return False
+
     def evaluate(self):
+        if not self.has_formulas():
+            self.cache = {}
+            return self.cache
         data = self.save_bytes()
         self.cache = evaluate_xlsx(data)
         return self.cache
+
+    def set_rich(self, addr, parts, sheet=None):
+        from openpyxl.cell.rich_text import CellRichText, TextBlock
+        from openpyxl.cell.text import InlineFont
+        from openpyxl.styles.colors import Color
+        ws = self.sheet(sheet)
+        if isinstance(parts, str):
+            from .sheetview import html_to_parts
+            parts = html_to_parts(parts)
+        blocks = []
+        for item in parts:
+            if isinstance(item, (list, tuple)):
+                text, fmt = item[0], (item[1] or {})
+            elif isinstance(item, dict):
+                text, fmt = item.get("text") or "", item
+            else:
+                text, fmt = str(item), {}
+            if text is None:
+                continue
+            kwargs = {}
+            if fmt.get("bold"):
+                kwargs["b"] = True
+            if fmt.get("italic"):
+                kwargs["i"] = True
+            if fmt.get("underline"):
+                kwargs["u"] = "single"
+            if fmt.get("strike"):
+                kwargs["strike"] = True
+            if fmt.get("size"):
+                kwargs["sz"] = float(fmt["size"])
+            if fmt.get("name"):
+                kwargs["rFont"] = fmt["name"]
+            color = fmt.get("color")
+            if color:
+                hexcol = str(color).replace("#", "").upper()
+                if len(hexcol) == 6:
+                    kwargs["color"] = Color(rgb="FF" + hexcol)
+            blocks.append(TextBlock(InlineFont(**kwargs), str(text)))
+        ws[addr].value = CellRichText(*blocks) if blocks else None
+        self.dirty = True
+        self.cache.pop(ws.title, None)
+        return "ячейка %s: разноцветный текст" % addr
+
+    def paste_table(self, text, at="A1", sheet=None):
+        from . import paste as P
+        return P.paste(self, text, at, sheet)
+
+    def compatibility(self):
+        from . import compat
+        return compat.inspect(self)
 
     def display(self, addr, sheet=None):
         ws = self.sheet(sheet)

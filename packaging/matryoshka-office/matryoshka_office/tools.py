@@ -790,9 +790,11 @@ _BOOK_TOOLS = {
     "remove_duplicates": ("remove_duplicates", "удалить повторяющиеся строки, оставить первые: {ref, columns?, header?, sheet?, match_case?}"),
     "audit_formulas": ("audit", "проверка формул: ошибки и где они, битые ссылки, несуществующие листы, несогласованные формулы, медленные формулы: {sheet?}"),
     "analyze_data": ("analyze", "анализ данных на новый лист: {kind: описательная|корреляция|t-тест|anova|регрессия, refs: [\"B1:B20\", …], sheet?, dest?, paired?, equal_var?}; для регрессии первый ref — Y"),
-    "pivot_table": ("pivot_table", "настоящая сводная таблица Excel: {source: \"A1:D100\", rows: \"Регион\", values: [\"Сумма\"] или [[\"Сумма\", \"среднее\"]], cols?, dest?, sheet?, agg?}"),
+    "pivot_table": ("pivot_table", "настоящая сводная таблица Excel: {source: \"A1:D100\", rows: \"Регион\", values: [\"Сумма\"] или [[\"Сумма\", \"среднее\"]], cols?, dest?, sheet?, agg?, filters?, group?, calc?}"),
     "refresh_pivots": ("refresh_pivots", "пересчитать сводные таблицы по источнику: {sheet?}"),
     "fill_series": ("fill_series", "продолжить ряд (числа, даты, месяцы, «Шаг 1», формулы): {ref, step?, sheet?}"),
+    "paste_table": ("paste_table", "умная вставка таблицы из HTML/CSV/TSV: {text, at?, sheet?}"),
+    "set_rich": ("set_rich", "разноцветный текст ячейки по фрагментам: {addr, parts: [[\"текст\", {\"bold\": true, \"color\": \"#C00000\"}]], sheet?}"),
     "find_cells": ("find", "найти ячейки с текстом: {text, sheet?, match_case?, whole?}"),
     "replace_cells": ("replace", "заменить текст в ячейках: {text, new, sheet?, match_case?, whole?}"),
 }
