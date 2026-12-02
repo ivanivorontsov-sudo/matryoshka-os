@@ -46,7 +46,7 @@ cd matryoshka-os
 - live-build из Ubuntu 24.04 копирует только `config/includes.chroot` и `config/hooks/*.chroot`. Наши файлы лежат в `config/includes.chroot_after_packages` и `config/hooks/live/*.hook.chroot`. `build.sh` делает на них символические ссылки. На Debian 13 с live-build `20250505+deb13u1` (версия записана в `config/common`) каталог `includes.chroot_after_packages` подхватывается сам, ссылка не мешает.
 - Нехватка памяти на стадии squashfs. Поэтому в команде жёстко задано `MKSQUASHFS_OPTIONS="-processors 2 -mem 1G"`.
 
-Образ 18.6.3 загружается в BIOS/Legacy (CSM). UEFI в конфиге включён (`LB_BOOTLOADERS` содержит `grub-efi`), но на старом образе 18.6.3 с флешки проверялась только загрузка BIOS.
+Образ 18.6.3 загружается в BIOS/Legacy (CSM); UEFI в конфиге уже был включён, но с флешки проверялась только BIOS. С 18.7.0 в `config/bootloaders/grub-efi/` лежит копия шаблонов `grub-pc` (меню, тема и логотип те же), в список пакетов добавлены `grub-efi-amd64-bin`, `grub-efi-ia32-bin` и `mtools`. Образ 18.7.0 — iso-hybrid: El Torito BIOS и UEFI, `grub-efi-amd64-signed` и `shim-signed`. На сборке live-build включил поддержку UEFI Secure Boot; загрузка с включённым Secure Boot отдельно не проверялась. UEFI в QEMU (OVMF) до рабочего стола на момент выпуска 18.7.0 дошла; проверка SeaBIOS (legacy BIOS) к публикации ещё не была выполнена.
 
 ## Свои пакеты
 
