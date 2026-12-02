@@ -1,0 +1,64 @@
+[Application]
+name=Матрёшка Офис
+version=VERSION
+publisher=Иван Воронцов
+entry_point=matryoshka_office.ui:main
+icon=matryoshka-office.ico
+extra_preamble=preamble.py
+license_file=LICENSE
+console=false
+
+[Python]
+version=3.12.10
+bitness=64
+include_msvcrt=true
+
+[Include]
+packages=matryoshka_office
+extra_wheel_sources=wheels
+pypi_wheels=
+WHEELS
+files=../share
+
+[Build]
+directory=build
+installer_name=matryoshka-office-VERSION-setup.exe
+nsi_template=installer.nsi
+
+[Shortcut Письмо]
+entry_point=matryoshka_office.launchers:pismo
+icon=matryoshka-office.ico
+extra_preamble=preamble.py
+console=false
+
+[Shortcut Таблицы]
+entry_point=matryoshka_office.launchers:tablitsy
+icon=matryoshka-office.ico
+extra_preamble=preamble.py
+console=false
+
+[Shortcut Презентации]
+entry_point=matryoshka_office.launchers:prezentacii
+icon=matryoshka-office.ico
+extra_preamble=preamble.py
+console=false
+
+[Command matryoshka-office]
+entry_point=matryoshka_office.ui:main
+extra_preamble=preamble.py
+console=false
+
+[Command matryoshka-pismo]
+entry_point=matryoshka_office.launchers:pismo
+extra_preamble=preamble.py
+console=false
+
+[Command matryoshka-tablitsy]
+entry_point=matryoshka_office.launchers:tablitsy
+extra_preamble=preamble.py
+console=false
+
+[Command matryoshka-prezentacii]
+entry_point=matryoshka_office.launchers:prezentacii
+extra_preamble=preamble.py
+console=false

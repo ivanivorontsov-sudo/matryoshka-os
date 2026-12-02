@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Матрёшка Офис</title>
+<style>
+:root { --bg:#2A0F14; --bar:#4A1520; --gold:#FFC94A; --red:#E8384F; --paper:#FFF8EE; --ink:#2A1418; --line:#E4D3C4; }
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html, body { margin:0; height:100%; background:var(--bg); color:var(--paper); font-family:"Noto Sans","Roboto","Liberation Sans",sans-serif; }
+body { display:flex; flex-direction:column; }
+header { background:var(--bar); padding:8px 10px; display:flex; flex-direction:column; gap:8px; }
+#title { font-weight:700; color:var(--gold); font-size:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.row { display:flex; gap:6px; flex-wrap:wrap; }
+button, .btn { background:#3A1820; color:var(--paper); border:1px solid #8A4050; border-radius:8px; padding:8px 10px; font-size:14px; min-height:40px; }
+button:active { background:var(--red); }
+button.gold { background:var(--gold); color:var(--bg); border-color:var(--gold); font-weight:700; }
+#status { font-size:12px; color:#E8C9A0; min-height:16px; }
+main { flex:1; overflow:auto; background:var(--paper); color:var(--ink); }
+#home, #editor { display:none; min-height:100%; }
+#home.show, #editor.show { display:block; }
+#home { padding:24px 16px; background:var(--bg); color:var(--paper); }
+#home h1 { color:var(--gold); margin:0 0 8px; font-size:24px; }
+#home p { margin:0 0 20px; color:#E8C9A0; }
+#home .card { display:block; width:100%; text-align:left; margin:0 0 10px; padding:16px; font-size:18px; }
+#letter, #book, #deck { padding:10px 10px 24px; }
+textarea.para, input.cell, input.wide, textarea.wide {
+  width:100%; border:1px solid var(--line); border-radius:8px; padding:8px; font:16px/1.4 inherit; color:var(--ink); background:#fff;
+}
+.item { margin:0 0 10px; }
+.item .meta { font-size:12px; color:#7A4A52; margin:0 0 4px; display:flex; justify-content:space-between; }
+table.sheet { border-collapse:collapse; min-width:100%; background:#fff; }
+table.sheet th, table.sheet td { border:1px solid #4A1520; padding:0; }
+table.sheet th { background:var(--gold); color:var(--bg); font-size:11px; padding:4px; position:sticky; top:0; }
+table.sheet td input { border:0; border-radius:0; min-width:72px; padding:6px; font-size:14px; }
+.slide { background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px; margin:0 0 12px; }
+#findbar { display:none; background:var(--bar); padding:8px 10px; }
+#findbar.show { display:flex; gap:6px; }
+#findbar input { flex:1; border-radius:8px; border:0; padding:8px; }
+</style>
+</head>
+<body>
+<header>
+  <div id="title">Матрёшка Офис</div>
+  <div class="row" id="toolbar" hidden>
+    <button onclick="Office.home()">Назад</button>
+    <button class="gold" onclick="Office.save()">Сохранить</button>
+    <button onclick="Office.callAction('undo')">Отменить</button>
+    <button onclick="Office.callAction('redo')">Повторить</button>
+    <button onclick="Office.toggleFind()">Найти</button>
+  </div>
+  <div id="findbar">
+    <input id="findWhat" placeholder="Найти">
+    <input id="findWith" placeholder="Заменить на">
+    <button onclick="Office.replace()">Заменить</button>
+  </div>
+  <div id="status"></div>
+</header>
+<main>
+  <section id="home" class="show">
+    <h1>Матрёшка Офис</h1>
+    <p>Письмо, Таблицы и Презентации на телефоне. Открывает и сохраняет docx, xlsx и pptx.</p>
+    <button class="card gold" onclick="Office.create('letter')">Новое письмо</button>
+    <button class="card" onclick="Office.create('book')">Новая таблица</button>
+    <button class="card" onclick="Office.create('deck')">Новая презентация</button>
+    <button class="card" onclick="Office.open()">Открыть файл</button>
+  </section>
+  <section id="editor">
+    <div id="letter"></div>
+    <div id="book"></div>
+    <div id="deck"></div>
+  </section>
+</main>
+<script>
+const Office = {
+  data: null,
+  busy: false,
+  call: function(method, args) {
+    const payload = JSON.stringify(args || {});
+    if (window.OfficeBridge && OfficeBridge.call) {
+      return JSON.parse(OfficeBridge.call(method, payload));
+    }
+    throw new Error("оболочка не подключена");
+  },
+  say: function(text) {
+    document.getElementById("status").textContent = text || "";
+  },
+  apply: function(res, okMsg) {
+    if (!res || !res.ok) {
+      this.say((res && res.error) || "ошибка");
+      return null;
+    }
+    this.data = res.data;
+    this.render();
+    this.say(res.data.message || okMsg || "");
+    return res.data;
+  },
+  showEditor: function() {
+    document.getElementById("home").classList.remove("show");
+    document.getElementById("editor").classList.add("show");
+    document.getElementById("toolbar").hidden = false;
+  },
+  home: function() {
+    document.getElementById("editor").classList.remove("show");
+    document.getElementById("home").classList.add("show");
+    document.getElementById("toolbar").hidden = true;
+    document.getElementById("findbar").classList.remove("show");
+    document.getElementById("title").textContent = "Матрёшка Офис";
+    this.say("");
+  },
+  create: function(kind) {
+    this.apply(this.call("new_doc", {kind: kind}), "новый документ");
+    this.showEditor();
+  },
+  open: function() {
+    if (window.OfficeBridge && OfficeBridge.pickOpen) {
+      OfficeBridge.pickOpen();
+      return;
+    }
+    this.say("открытие файла доступно в приложении");
+  },
+  save: function() {
+    if (window.OfficeBridge && OfficeBridge.pickSave) {
+      const name = (this.data && this.data.name) || (this.call("default_name").data) || "документ";
+      OfficeBridge.pickSave(typeof name === "string" ? name : (name && name.name) || "документ");
+      return;
+    }
+    this.say("сохранение доступно в приложении");
+  },
+  onOpened: function(json) {
+    this.apply(typeof json === "string" ? JSON.parse(json) : json, "открыто");
+    this.showEditor();
+  },
+  onSaved: function(json) {
+    const res = typeof json === "string" ? JSON.parse(json) : json;
+    if (!res || !res.ok) { this.say((res && res.error) || "не удалось сохранить"); return; }
+    if (res.data) this.data = Object.assign(this.data || {}, res.data);
+    this.say("сохранено" + (res.data && res.data.name ? ": " + res.data.name : ""));
+  },
+  callAction: function(method, args) {
+    this.apply(this.call(method, args || {}));
+  },
+  toggleFind: function() {
+    document.getElementById("findbar").classList.toggle("show");
+  },
+  replace: function() {
+    const find = document.getElementById("findWhat").value;
+    const repl = document.getElementById("findWith").value;
+    if (!find) { this.say("введите текст поиска"); return; }
+    this.apply(this.call("find_replace", {find: find, replace: repl}));
+  },
+  render: function() {
+    const data = this.data || {};
+    const kind = data.kind;
+    document.getElementById("letter").style.display = kind === "letter" ? "block" : "none";
+    document.getElementById("book").style.display = kind === "book" ? "block" : "none";
+    document.getElementById("deck").style.display = kind === "deck" ? "block" : "none";
+    const title = data.name || ({letter: "Письмо", book: "Таблицы", deck: "Презентация"})[kind] || "Документ";
+    document.getElementById("title").textContent = title;
+    if (kind === "letter") this.renderLetter(data);
+    if (kind === "book") this.renderBook(data);
+    if (kind === "deck") this.renderDeck(data);
+  },
+  renderLetter: function(data) {
+    const box = document.getElementById("letter");
+    const stats = data.statistics || {};
+    const words = stats.words != null ? stats.words : (stats.слов != null ? stats.слов : "");
+    let html = "";
+    if (words !== "") html += "<div class='item'><div class='meta'>Слов: " + words + "</div></div>";
+    (data.paragraphs || []).forEach(function(p) {
+      html += "<div class='item'><div class='meta'><span>Абзац " + (p.index + 1) + (p.style ? " · " + p.style : "") + "</span>";
+      html += "<button onclick='Office.delPara(" + p.index + ")'>Удалить</button></div>";
+      html += "<textarea class='para' rows='3' onchange='Office.savePara(" + p.index + ", this.value)'>" + Office.esc(p.text || "") + "</textarea></div>";
+    });
+    html += "<button class='gold' onclick='Office.addPara()'>+ Абзац</button>";
+    (data.tables || []).forEach(function(t) {
+      html += "<h3>Таблица " + (t.index + 1) + "</h3><table class='sheet'>";
+      (t.cells || []).forEach(function(row, ri) {
+        html += "<tr>";
+        (row || []).forEach(function(cell, ci) {
+          const text = (cell && (cell.text != null ? cell.text : cell)) || "";
+          html += "<td><input value='" + Office.attr(text) + "' onchange='Office.saveTbl(" + t.index + "," + ri + "," + ci + ", this.value)'></td>";
+        });
+        html += "</tr>";
+      });
+      html += "</table>";
+    });
+    box.innerHTML = html;
+  },
+  savePara: function(index, text) { this.apply(this.call("set_paragraph", {index: index, text: text})); },
+  addPara: function() { this.apply(this.call("insert_paragraph", {text: ""}), "абзац добавлен"); },
+  delPara: function(index) { this.apply(this.call("delete_paragraph", {index: index})); },
+  saveTbl: function(table, row, column, text) { this.apply(this.call("set_table_cell", {table: table, row: row, column: column, text: text})); },
+  renderBook: function(data) {
+    const box = document.getElementById("book");
+    const grid = data.grid || {};
+    const sheets = grid.sheets || [];
+    let html = "<div class='row' style='margin:0 0 8px'>";
+    sheets.forEach(function(name) {
+      const cur = name === grid.sheet;
+      html += "<button class='" + (cur ? "gold" : "") + "' onclick='Office.switchSheet(" + JSON.stringify(name) + ")'>" + Office.esc(name) + "</button>";
+    });
+    html += "<button onclick='Office.callAction(\"add_sheet\")'>+ Лист</button>";
+    html += "<button class='gold' onclick='Office.callAction(\"evaluate\")'>Пересчитать</button></div>";
+    html += "<div style='overflow:auto'><table class='sheet'><tr><th></th>";
+    const cols = grid.cols || 0;
+    const rows = grid.rows || 0;
+    const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    for (let c = 0; c < cols; c++) {
+      let name = "", n = c + 1;
+      while (n) { const r = (n - 1) % 26; name = letters[r] + name; n = Math.floor((n - 1) / 26); }
+      html += "<th>" + name + "</th>";
+    }
+    html += "</tr>";
+    (grid.grid || []).forEach(function(row, ri) {
+      html += "<tr><th>" + (ri + 1) + "</th>";
+      row.forEach(function(cell) {
+        const shown = cell.value != null && String(cell.value).charAt(0) === "=" ? cell.value : (cell.display != null ? cell.display : cell.value);
+        html += "<td><input value='" + Office.attr(shown == null ? "" : shown) + "' data-addr='" + Office.attr(cell.addr) + "' onchange='Office.saveCell(this)'></td>";
+      });
+      html += "</tr>";
+    });
+    html += "</table></div>";
+    box.innerHTML = html;
+  },
+  switchSheet: function(name) {
+    const res = this.call("book_grid", {sheet: name});
+    if (!res.ok) { this.say(res.error); return; }
+    this.data.grid = res.data;
+    this.renderBook(this.data);
+  },
+  saveCell: function(input) {
+    this.apply(this.call("set_cell", {addr: input.getAttribute("data-addr"), value: input.value, sheet: (this.data.grid || {}).sheet}));
+  },
+  renderDeck: function(data) {
+    const box = document.getElementById("deck");
+    let html = "";
+    (data.slides || []).forEach(function(slide) {
+      const shapes = slide.shapes || [];
+      const title = (shapes[0] && shapes[0].text) || "";
+      const body = (shapes[1] && shapes[1].text) || shapes.slice(1).map(function(s){return s.text || "";}).join("\n");
+      html += "<div class='slide'><div class='meta'><span>Слайд " + (slide.index + 1) + "</span>";
+      html += "<button onclick='Office.delSlide(" + slide.index + ")'>Удалить</button></div>";
+      html += "<input class='wide' placeholder='Заголовок' value='" + Office.attr(title) + "' onchange='Office.saveSlide(" + slide.index + ", this.value, null)'>";
+      html += "<textarea class='wide' rows='5' placeholder='Текст' onchange='Office.saveSlide(" + slide.index + ", null, this.value)'>" + Office.esc(body) + "</textarea></div>";
+    });
+    html += "<button class='gold' onclick='Office.callAction(\"add_slide\")'>+ Слайд</button>";
+    box.innerHTML = html;
+  },
+  saveSlide: function(index, title, body) {
+    const args = {index: index};
+    if (title !== null) args.title = title;
+    if (body !== null) args.body = body;
+    this.apply(this.call("set_slide", args));
+  },
+  delSlide: function(index) { this.apply(this.call("delete_slide", {index: index})); },
+  esc: function(s) {
+    return String(s).replace(/[&<>]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;"}[c]; });
+  },
+  attr: function(s) {
+    return String(s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]; });
+  }
+};
+window.Office = Office;
+</script>
+</body>
+</html>
