@@ -5,12 +5,12 @@ import json
 import os
 import sys
 
-from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtGui import QColor, QFont, QAction, QBrush, QPen, QTextCharFormat, QTextCursor
+from PyQt6.QtCore import Qt, QObject, QThread, QTimer, pyqtSignal
+from PyQt6.QtGui import QAction, QBrush, QColor, QFont, QKeySequence, QPen, QTextCharFormat, QTextCursor
 from PyQt6.QtWidgets import (
     QApplication, QComboBox, QDialog, QDockWidget, QFileDialog, QFormLayout, QFrame,
     QGraphicsRectItem, QGraphicsScene, QGraphicsSimpleTextItem, QGraphicsView, QHBoxLayout,
-    QInputDialog, QLabel, QLineEdit, QListWidget, QMainWindow, QMenu, QMessageBox, QPushButton, QScrollArea,
+    QInputDialog, QLabel, QLineEdit, QListWidget, QMainWindow, QMenu, QMessageBox, QProgressBar, QPushButton, QScrollArea,
     QSplitter, QStatusBar, QTabWidget, QTableWidget, QTableWidgetItem, QTextBrowser,
     QTextEdit, QToolBar, QVBoxLayout, QWidget,
 )
@@ -18,24 +18,21 @@ from PyQt6.QtWidgets import (
 from . import ai
 from .session import Session, new, open_path
 
-BG = "#2A0F14"
-PAPER = "#FFF8EE"
-INK = "#2A1418"
-GOLD = "#FFC94A"
-RED = "#E8384F"
+from . import theme as T
 
-QSS = """
-QMainWindow, QDialog, QDockWidget { background: #2A0F14; color: #FFF4E0; }
-QMenuBar, QMenu, QToolBar, QStatusBar { background: #4A1520; color: #FFF4E0; }
-QMenuBar::item:selected, QMenu::item:selected { background: #E8384F; }
-QToolButton, QPushButton { background: #3A1820; color: #FFF4E0; border: 1px solid #8A4050; border-radius: 8px; padding: 6px 10px; }
-QPushButton:hover, QToolButton:hover { background: #E8384F; }
-QLineEdit, QComboBox, QListWidget, QTextBrowser { background: #FFF8EE; color: #2A1418; border: 1px solid #E4D3C4; border-radius: 6px; padding: 4px; }
-QTabBar::tab { background: #4A1520; color: #FFF4E0; padding: 8px 14px; margin-right: 2px; }
-QTabBar::tab:selected { background: #FFC94A; color: #2A0F14; }
-QHeaderView::section { background: #FFC94A; color: #2A0F14; padding: 4px; }
-QTableWidget { background: white; color: #2A1418; gridline-color: #4A1520; selection-background-color: #F6D98A; }
-"""
+BG = T.DARK["bg"]
+PAPER = T.DARK["paper"]
+INK = T.DARK["ink"]
+GOLD = T.DARK["gold"]
+RED = T.DARK["red"]
+
+
+def QSS():
+    return T.qss()
+
+
+def colors():
+    return T.current()
 
 
 def font():
@@ -51,7 +48,37 @@ def target(doc):
     return inner
 
 
-class AiDock(QDockWidget):
+class Bound:
+    @property
+    def session(self):
+        return getattr(self, "own_session", None) or self.window.session
+
+
+class ChatWorker(QObject):
+    finished = pyqtSignal(str)
+    failed = pyqtSignal(str)
+
+    def __init__(self, session, prompt, prov, cancel, timeout=45):
+        super().__init__()
+        self._session = session
+        self._prompt = prompt
+        self._prov = prov
+        self._cancel = cancel
+        self._timeout = timeout
+
+    def run(self):
+        try:
+            err = ai.probe(self._prov, timeout=3)
+            if err:
+                self.failed.emit(err)
+                return
+            reply = self._session.complete(self._prompt, prov=self._prov, cancel=self._cancel, timeout=self._timeout)
+            self.finished.emit(reply)
+        except Exception as exc:
+            self.failed.emit(str(exc))
+
+
+class AiDock(Bound, QDockWidget):
     def __init__(self, window):
         super().__init__("Нейросеть", window)
         self.window = window
@@ -78,17 +105,32 @@ class AiDock(QDockWidget):
         self.input.setFixedHeight(90)
         layout.addWidget(self.input)
         buttons = QHBoxLayout()
-        send = QPushButton("Выполнить")
-        send.clicked.connect(self.send)
+        self.send_btn = QPushButton("Выполнить")
+        self.send_btn.clicked.connect(self.send)
+        self.cancel_btn = QPushButton("Отменить")
+        self.cancel_btn.clicked.connect(self.cancel_ask)
+        self.cancel_btn.setEnabled(False)
         undo = QPushButton("Отменить правку")
         undo.clicked.connect(lambda: self._note("Офис", window.session.undo()) or window.refresh())
-        buttons.addWidget(send)
+        buttons.addWidget(self.send_btn)
+        buttons.addWidget(self.cancel_btn)
         buttons.addWidget(undo)
         layout.addLayout(buttons)
+        self.bar = QProgressBar()
+        self.bar.setRange(0, 0)
+        self.bar.hide()
+        layout.addWidget(self.bar)
+        self.status = QLabel("")
+        self.status.setWordWrap(True)
+        layout.addWidget(self.status)
         note = QLabel("Без телеметрии. Текст уходит только выбранной нейросети и только когда вы нажимаете «Выполнить». Веб-чат можно вставить ответом JSON.")
         note.setWordWrap(True)
         layout.addWidget(note)
         self.setWidget(body)
+        self._thread = None
+        self._worker = None
+        self._cancel = None
+        self._busy_flag = False
 
     def _remember(self):
         self.settings["prov"] = self.prov.currentData()
@@ -139,16 +181,28 @@ class AiDock(QDockWidget):
         for item in results:
             self.log.append("<p style='color:#6a3040'>⚙ %s → %s</p>" % (item["tool"], str(item["result"])[:500].replace("\n", " ")))
 
+    def _busy(self, on, text=""):
+        self._busy_flag = on
+        self.send_btn.setEnabled(not on)
+        self.cancel_btn.setEnabled(on)
+        self.input.setReadOnly(on)
+        self.prov.setEnabled(not on)
+        if on:
+            self.bar.show()
+            self.status.setText(text or "Запрос к модели…")
+        else:
+            self.bar.hide()
+            self.status.setText(text)
+
     def send(self):
         text = self.input.toPlainText().strip()
-        if not text:
+        if not text or self._busy_flag:
             return
         self.input.clear()
         self._note("Вы", text)
-        QApplication.processEvents()
         if text.startswith("{"):
             try:
-                say, results = self.window.session.apply_reply(text, confirm=self._confirm)
+                say, results = self.session.apply_reply(text, confirm=self._confirm)
             except Exception as exc:
                 self._note("Нейросеть", "Не разобрала ответ: %s" % exc)
                 return
@@ -157,22 +211,54 @@ class AiDock(QDockWidget):
                 self.log.append("<p>⚙ %s → %s</p>" % (item["tool"], str(item["result"])[:500]))
             self.window.refresh()
             return
+        import threading
+        prov = ai.provider(self.settings, self.prov.currentData())
+        self._cancel = threading.Event()
+        self._busy(True, "Запрос к «%s»… Можно отменить." % (prov.get("name") or prov.get("id")))
+        self._thread = QThread(self)
+        self._worker = ChatWorker(self.session, text, prov, self._cancel, 45)
+        self._worker.moveToThread(self._thread)
+        self._thread.started.connect(self._worker.run)
+        self._worker.finished.connect(self._got)
+        self._worker.failed.connect(self._fail)
+        self._worker.finished.connect(self._thread.quit)
+        self._worker.failed.connect(self._thread.quit)
+        self._thread.start()
+
+    def cancel_ask(self):
+        if self._cancel is not None:
+            self._cancel.set()
+        self.status.setText("Отменяю запрос…")
+
+    def _got(self, reply):
+        self._busy(False)
         try:
-            prov = ai.provider(self.settings, self.prov.currentData())
-            reply, (say, results) = self.window.session.ask(text, prov, confirm=self._confirm)
-            self._note("Нейросеть", say or reply[:1000])
-            for item in results:
-                self.log.append("<p>⚙ %s → %s</p>" % (item["tool"], str(item["result"])[:500]))
-            self.window.refresh()
+            say, results = self.session.apply_reply(reply, confirm=self._confirm)
         except Exception as exc:
-            self._note("Нейросеть", "Не удалось спросить модель (%s). Можно вставить JSON с инструментами." % exc)
+            self._note("Нейросеть", "Не разобрала ответ: %s" % exc)
+            return
+        self._note("Нейросеть", say or reply[:1000])
+        for item in results:
+            self.log.append("<p>⚙ %s → %s</p>" % (item["tool"], str(item["result"])[:500]))
+        self.window.refresh()
+
+    def _fail(self, message):
+        self._busy(False)
+        text = message or ""
+        if "отменён" in text:
+            self._note("Нейросеть", "Запрос отменён.")
+            return
+        if text.startswith(("Не указан", "Нет связи", "Локальная модель", "Не выбран", "Непонятный", "Не указан ключ")):
+            self._note("Нейросеть", text)
+            return
+        self._note("Нейросеть", "Не удалось спросить модель (%s). Можно вставить JSON с инструментами." % text)
 
     def _confirm(self, tool, args):
         answer = QMessageBox.question(self, "Подтвердите", "Нейросеть хочет выполнить %s.\nРазрешить?" % tool)
         return answer == QMessageBox.StandardButton.Yes
 
 
-class LetterView(QScrollArea):
+class LetterView(Bound, QScrollArea):
     def __init__(self, window):
         super().__init__()
         self.window = window
@@ -192,7 +278,7 @@ class LetterView(QScrollArea):
             item = self.box.takeAt(0)
             if item.widget():
                 item.widget().deleteLater()
-        doc = target(self.window.session.doc)
+        doc = target(self.session.doc)
         info = doc.structure()
         if info["headers"] and info["headers"][0]:
             band = QLabel(info["headers"][0])
@@ -243,7 +329,7 @@ class LetterView(QScrollArea):
     def _typed(self, index, widget):
         if self.loading:
             return
-        doc = target(self.window.session.doc)
+        doc = target(self.session.doc)
         if doc.paragraph_text(index) == widget.toPlainText():
             return
         doc.set_paragraph_text(index, widget.toPlainText())
@@ -275,10 +361,10 @@ class LetterView(QScrollArea):
     def _cell(self, table, item):
         if self.loading:
             return
-        target(self.window.session.doc).set_cell(table, item.row(), item.column(), item.text())
+        target(self.session.doc).set_cell(table, item.row(), item.column(), item.text())
 
 
-class BookView(QWidget):
+class BookView(Bound, QWidget):
     """Книга: строка формул, диаграммы своим движком, листы на SheetGrid (без потолка в 40 строк)."""
 
     def __init__(self, window):
@@ -314,11 +400,22 @@ class BookView(QWidget):
         self.grids = {}
         self.reload()
         self.tabs.currentChanged.connect(self._tab)
+        self.retint()
+
+    def retint(self):
+        c = colors()
+        self.addr.setStyleSheet("color: %s; font-weight: bold;" % c["gold"])
+        # formula caption is the next label; keep both formula-area labels readable
+        for child in self.findChildren(QLabel):
+            if child is self.addr:
+                continue
+            if child.text() == "Формула":
+                child.setStyleSheet("color: %s;" % c["fg"])
 
     def _tab(self, index):
         if index < 0 or self.loading:
             return
-        self._show_chart(target(self.window.session.doc), self.tabs.tabText(index))
+        self._show_chart(target(self.session.doc), self.tabs.tabText(index))
 
     def reload(self):
         from .sheetview import SheetGrid
@@ -326,7 +423,7 @@ class BookView(QWidget):
         current = self.tabs.currentIndex()
         self.tabs.clear()
         self.grids = {}
-        doc = target(self.window.session.doc)
+        doc = target(self.session.doc)
         try:
             doc.evaluate()
         except Exception:
@@ -348,7 +445,7 @@ class BookView(QWidget):
     def run(self, fn):
         """Правка книги из меню: шаг отмены, пересчёт, перерисовка, итог в строке состояния."""
         try:
-            self.window.session.snapshot()
+            self.session.snapshot()
             msg = fn()
         except (ValueError, KeyError, IndexError, RuntimeError) as exc:
             QMessageBox.warning(self, "Таблицы", str(exc))
@@ -379,7 +476,7 @@ class BookView(QWidget):
             return
         addr = "%s%d" % (_col(col + 1), row + 1)
         self.addr.setText(addr)
-        cell = target(self.window.session.doc).wb[sheet]._cells.get((row + 1, col + 1))
+        cell = target(self.session.doc).wb[sheet]._cells.get((row + 1, col + 1))
         value = cell.value if cell is not None else None
         from .sheetplus import strip_prefixes
         self.formula.setText("" if value is None else strip_prefixes(str(value)))
@@ -397,12 +494,12 @@ class BookView(QWidget):
         if not idx.isValid():
             return
         addr = "%s%d" % (_col(idx.column() + 1), idx.row() + 1)
-        self.run(lambda: target(self.window.session.doc).set_cell(addr, self.formula.text(), sheet))
+        self.run(lambda: target(self.session.doc).set_cell(addr, self.formula.text(), sheet))
 
     def _data_menu(self):
         menu = QMenu(self)
         menu.addAction("Сводная таблица…", self._pivot_dialog)
-        menu.addAction("Обновить сводные", lambda: self.run(lambda: target(self.window.session.doc).refresh_pivots()))
+        menu.addAction("Обновить сводные", lambda: self.run(lambda: target(self.session.doc).refresh_pivots()))
         menu.addSeparator()
         menu.addAction("Удалить дубликаты", self._dedupe)
         sort = menu.addMenu("Сортировать по списку")
@@ -437,7 +534,7 @@ class BookView(QWidget):
             r1, r2 = min(i.row() for i in idx) + 1, max(i.row() for i in idx) + 1
             c1, c2 = min(i.column() for i in idx) + 1, max(i.column() for i in idx) + 1
             return sheet, (c1, r1, c2, r2), grid
-        ws = target(self.window.session.doc).wb[sheet]
+        ws = target(self.session.doc).wb[sheet]
         cur = grid.currentIndex()
         r, c = (cur.row() + 1, cur.column() + 1) if cur.isValid() else (1, 1)
         return sheet, _region(ws, r, c), grid
@@ -450,7 +547,7 @@ class BookView(QWidget):
         sheet, box, _g = self._selection()
         if box is None:
             return
-        self.run(lambda: target(self.window.session.doc).remove_duplicates(self._ref(box), sheet=sheet))
+        self.run(lambda: target(self.session.doc).remove_duplicates(self._ref(box), sheet=sheet))
 
     def _sort_custom(self, name):
         sheet, box, grid = self._selection()
@@ -458,7 +555,7 @@ class BookView(QWidget):
             return
         col = grid.currentIndex().column() + 1 if grid.currentIndex().isValid() else box[0]
         col = min(max(col, box[0]), box[2])
-        self.run(lambda: target(self.window.session.doc).sort_range(self._ref(box), col, sheet=sheet, keys=[(col, False, name)]))
+        self.run(lambda: target(self.session.doc).sort_range(self._ref(box), col, sheet=sheet, keys=[(col, False, name)]))
 
     def _analysis(self, kind):
         sheet, box, _g = self._selection()
@@ -466,10 +563,10 @@ class BookView(QWidget):
             return
         c1, r1, c2, r2 = box
         refs = ["%s%d:%s%d" % (_col(c), r1, _col(c), r2) for c in range(c1, c2 + 1)]
-        self.run(lambda: target(self.window.session.doc).analyze(kind, refs, sheet))
+        self.run(lambda: target(self.session.doc).analyze(kind, refs, sheet))
 
     def _audit(self):
-        doc = target(self.window.session.doc)
+        doc = target(self.session.doc)
         got = doc.audit()
         dlg = QDialog(self)
         dlg.setWindowTitle("Проверка формул")
@@ -511,7 +608,7 @@ class BookView(QWidget):
         sheet, box, _g = self._selection()
         if box is None:
             return None
-        doc = target(self.window.session.doc)
+        doc = target(self.session.doc)
         ref = self._ref(box)
         try:
             _ws, _ref, headers, _rows = pivot.read_source(doc, ref, sheet)
@@ -557,10 +654,10 @@ class BookView(QWidget):
         r1, r2 = min(i.row() for i in idx) + 1, max(i.row() for i in idx) + 1
         c1, c2 = min(i.column() for i in idx) + 1, max(i.column() for i in idx) + 1
         ref = "%s%d:%s%d" % (_col(c1), r1, _col(c2), r2)
-        self.run(lambda: target(self.window.session.doc).fill_series(ref, sheet=sheet))
+        self.run(lambda: target(self.session.doc).fill_series(ref, sheet=sheet))
 
     def _find(self):
-        doc = target(self.window.session.doc)
+        doc = target(self.session.doc)
         text, ok = QInputDialog.getText(self, "Найти", "Что найти:")
         if not ok or not text:
             return
@@ -610,7 +707,7 @@ def _region(ws, r, c):
     return (c1, r1, c2, r2)
 
 
-class DeckView(QWidget):
+class DeckView(Bound, QWidget):
     def __init__(self, window):
         super().__init__()
         self.window = window
@@ -641,7 +738,7 @@ class DeckView(QWidget):
 
     def reload(self):
         self.loading = True
-        doc = target(self.window.session.doc)
+        doc = target(self.session.doc)
         self.list.clear()
         info = doc.structure()
         for slide in info["slides"]:
@@ -662,7 +759,7 @@ class DeckView(QWidget):
     def run(self, fn, index=None):
         """Правка колоды из меню: шаг отмены, перерисовка, итог в строке состояния."""
         try:
-            self.window.session.snapshot()
+            self.session.snapshot()
             msg = fn()
         except (ValueError, KeyError, IndexError, RuntimeError) as exc:
             QMessageBox.warning(self, "Презентации", str(exc))
@@ -675,7 +772,7 @@ class DeckView(QWidget):
 
     def _slide_menu(self, pos):
         from . import slideops
-        doc = target(self.window.session.doc)
+        doc = target(self.session.doc)
         row = self.list.indexAt(pos).row()
         if row < 0:
             row = self.list.currentRow()
@@ -708,7 +805,7 @@ class DeckView(QWidget):
         self._paint()
 
     def _paint(self):
-        doc = target(self.window.session.doc)
+        doc = target(self.session.doc)
         self.scene.clear()
         if not doc.prs.slides:
             return
@@ -737,9 +834,9 @@ class DeckView(QWidget):
         self.loading = False
 
     def _notes(self):
-        if self.loading or not target(self.window.session.doc).prs.slides:
+        if self.loading or not target(self.session.doc).prs.slides:
             return
-        target(self.window.session.doc).set_notes(self.index, self.notes.toPlainText())
+        target(self.session.doc).set_notes(self.index, self.notes.toPlainText())
 
     def showEvent(self, event):
         super().showEvent(event)
@@ -749,38 +846,68 @@ class DeckView(QWidget):
 class MainWindow(QMainWindow):
     def __init__(self, session):
         super().__init__()
+        T.load()
         self.session = session
+        self.view = None
+        self._kind_bar = None
         titles = {"letter": "Письмо", "book": "Таблицы", "deck": "Презентации"}
         self.setWindowTitle("%s — Матрёшка Офис" % titles[session.doc.kind])
         self.resize(1440, 900)
-        self.setStyleSheet(QSS)
+        T.apply_to(self)
+        self._tabs = QTabWidget()
+        self._tabs.setDocumentMode(True)
+        self._tabs.setTabsClosable(True)
+        self._tabs.currentChanged.connect(self._switched)
+        self._tabs.tabCloseRequested.connect(self._close_tab)
         self._menu()
         self._tools()
-        kind = session.doc.kind
-        if kind == "letter":
-            from .letterui import LetterArea
-            self.view = LetterArea(self)
-        else:
-            self.view = {"book": BookView, "deck": DeckView}[kind](self)
-        self.setCentralWidget(self.view)
+        self.setCentralWidget(self._tabs)
         self.dock = AiDock(self)
         self.dock.setMinimumWidth(300)
-        self.dock.setMaximumWidth(380)
+        self.dock.setMaximumWidth(420)
         self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.dock)
         self.setStatusBar(QStatusBar())
         self.statusBar().showMessage("Матрёшка Офис · без телеметрии · файл не отправляется никуда, пока вы сами не спросите нейросеть")
+        self._add_tab(session, path=session.path)
+        from .commands import bind
+        bind(self)
 
     def _menu(self):
         file_menu = self.menuBar().addMenu("Файл")
-        for text, slot in (("Сохранить", self.save), ("Сохранить как…", self.save_as), ("Экспорт PDF…", self.pdf), ("Выход", self.close)):
+        items = (
+            ("Новый документ", self._new_letter),
+            ("Новая книга", self._new_book),
+            ("Новая презентация", self._new_deck),
+            ("Открыть…", self._open),
+            ("Сохранить", self.save),
+            ("Сохранить как…", self.save_as),
+            ("Экспорт PDF…", self.pdf),
+            ("Объединить PDF…", self._merge_pdf),
+            ("Закрыть вкладку", self._close_current),
+            ("Выход", self.close),
+        )
+        for text, slot in items:
+            if text == "Выход":
+                file_menu.addSeparator()
             file_menu.addAction(QAction(text, self, triggered=slot))
         edit = self.menuBar().addMenu("Правка")
         edit.addAction(QAction("Отменить", self, triggered=lambda: self._edit(self.session.undo)))
         edit.addAction(QAction("Повторить", self, triggered=lambda: self._edit(self.session.redo)))
+        view = self.menuBar().addMenu("Вид")
+        view.addAction(QAction("Тёмная тема", self, triggered=lambda: self.set_theme("dark")))
+        view.addAction(QAction("Светлая тема", self, triggered=lambda: self.set_theme("light")))
+        find = QAction("Команды…", self, triggered=self._commands)
+        find.setShortcut(QKeySequence("Ctrl+K"))
+        view.addAction(find)
 
     def _tools(self):
+        if self._kind_bar is not None:
+            self.removeToolBar(self._kind_bar)
+            self._kind_bar.deleteLater()
         bar = QToolBar()
+        bar.setMovable(False)
         self.addToolBar(bar)
+        self._kind_bar = bar
         kind = self.session.doc.kind
         if kind == "letter":
             actions = [("Объединить ячейки", self._merge), ("Ссылка", self._link), ("Печать…", self._print)]
@@ -792,6 +919,106 @@ class MainWindow(QMainWindow):
             button = QPushButton(text)
             button.clicked.connect(slot)
             bar.addWidget(button)
+
+    def _tab_title(self, session, path=None):
+        titles = {"letter": "Письмо", "book": "Таблицы", "deck": "Презентации"}
+        return os.path.basename(path or session.path or "") or titles[session.doc.kind]
+
+    def _sync_title(self):
+        titles = {"letter": "Письмо", "book": "Таблицы", "deck": "Презентации"}
+        name = self._tabs.tabText(self._tabs.currentIndex()) if self._tabs.count() else titles[self.session.doc.kind]
+        self.setWindowTitle("%s — Матрёшка Офис" % name)
+
+    def _bind_session(self, view, session):
+        view.own_session = session
+        if hasattr(view, "pages"):
+            view.pages.own_session = session
+        if getattr(view, "canvas", None) is not None:
+            view.canvas.own_session = session
+        if getattr(view, "draft", None) is not None:
+            view.draft.own_session = session
+
+    def _add_tab(self, session, path=None):
+        self.session = session
+        kind = session.doc.kind
+        if kind == "letter":
+            from .letterui import LetterArea
+            view = LetterArea(self)
+        else:
+            view = {"book": BookView, "deck": DeckView}[kind](self)
+        self._bind_session(view, session)
+        idx = self._tabs.addTab(view, self._tab_title(session, path))
+        self._tabs.setCurrentIndex(idx)
+        self.view = view
+        self._sync_title()
+        return view
+
+    def _switched(self, index):
+        if index < 0 or not self._tabs.count():
+            return
+        view = self._tabs.widget(index)
+        if view is None:
+            return
+        self.view = view
+        self.session = getattr(view, "own_session", None) or self.session
+        self._sync_title()
+        self._tools()
+
+    def _close_tab(self, index):
+        if self._tabs.count() <= 1:
+            kind = self.session.doc.kind if self.session else "letter"
+            self._tabs.removeTab(index)
+            self._add_tab(new(kind))
+            return
+        self._tabs.removeTab(index)
+
+    def _close_current(self):
+        self._close_tab(self._tabs.currentIndex())
+
+    def _new_letter(self):
+        self._add_tab(new("letter"))
+
+    def _new_book(self):
+        self._add_tab(new("book"))
+
+    def _new_deck(self):
+        self._add_tab(new("deck"))
+
+    def _open(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Открыть", "",
+            "Документы (*.docx *.docm *.doc *.odt *.rtf *.xlsx *.xlsm *.xls *.ods *.csv *.pptx *.pptm *.ppt *.odp);;Все файлы (*)")
+        if path:
+            self._add_tab(open_path(path), path=path)
+
+    def set_theme(self, name):
+        T.apply_to(self, name)
+        T.save(name)
+        view = self.view
+        if view is not None and hasattr(view, "retint"):
+            view.retint()
+        self.statusBar().showMessage("Тема: %s" % ("светлая" if name == "light" else "тёмная"))
+
+    def _commands(self):
+        from .commands import Palette
+        Palette(self).exec()
+
+    def _merge_pdf(self):
+        from .pdftools import merge, PdfError
+        paths, _ = QFileDialog.getOpenFileNames(self, "Объединить PDF", "", "PDF (*.pdf)")
+        if len(paths) < 2:
+            if paths:
+                self.statusBar().showMessage("Нужны хотя бы два PDF")
+            return
+        dest, _ = QFileDialog.getSaveFileName(self, "Сохранить объединённый PDF", "объединённый.pdf", "PDF (*.pdf)")
+        if not dest:
+            return
+        try:
+            merge(paths, dest)
+        except PdfError as exc:
+            QMessageBox.warning(self, "Объединение PDF", str(exc))
+            return
+        self.statusBar().showMessage("PDF: " + dest)
 
     def refresh(self):
         self.view.reload()
@@ -812,6 +1039,8 @@ class MainWindow(QMainWindow):
         path, _ = QFileDialog.getSaveFileName(self, "Сохранить", self.session.path or "", filt)
         if path:
             self.session.save(path)
+            self._tabs.setTabText(self._tabs.currentIndex(), self._tab_title(self.session, path))
+            self._sync_title()
             self.statusBar().showMessage("Сохранено: " + path)
 
     def pdf(self):
@@ -944,7 +1173,7 @@ class MainWindow(QMainWindow):
 def _choose_kind():
     dlg = QDialog()
     dlg.setWindowTitle("Матрёшка Офис")
-    dlg.setStyleSheet(QSS)
+    dlg.setStyleSheet(T.qss())
     layout = QVBoxLayout(dlg)
     layout.addWidget(QLabel("<h2>Что открыть?</h2>"))
     chosen = {"kind": "letter"}
@@ -988,6 +1217,9 @@ def launch(argv=None):
     if "--apply" in argv:
         reply = open(argv[argv.index("--apply") + 1], encoding="utf-8").read()
         session.apply_reply(reply, confirm=lambda *a: True)
+    if "--theme" in argv:
+        T.apply(argv[argv.index("--theme") + 1])
+        T.save(argv[argv.index("--theme") + 1])
     window = MainWindow(session)
     if "--say" in argv:
         user = argv[argv.index("--user") + 1] if "--user" in argv else "Поправь документ"

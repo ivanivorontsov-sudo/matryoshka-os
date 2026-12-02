@@ -7,9 +7,13 @@
 
 import json
 import os
+import socket
 import ssl
+import threading
 import time
+import urllib.error
 import urllib.request
+from urllib.parse import urlparse
 
 PROVIDERS = [
     {"id": "ollama", "name": "Ollama (локально, без ключа)", "type": "openai", "base": "http://127.0.0.1:11434/v1", "model": "qwen2.5-coder:7b", "key": ""},
@@ -36,6 +40,91 @@ SITES = [
 CONF = os.path.join(os.path.expanduser("~"), ".config", "matryoshka", "office-ai.json")
 _GIGA = {}
 _POL_LAST = 0
+
+
+class Cancelled(RuntimeError):
+    pass
+
+
+def _cancelled(cancel):
+    return cancel is not None and cancel.is_set()
+
+
+def _sleep(seconds, cancel=None):
+    end = time.time() + max(0, seconds)
+    while time.time() < end:
+        if _cancelled(cancel):
+            raise Cancelled("запрос отменён")
+        time.sleep(min(0.1, end - time.time()))
+
+
+def probe(prov, timeout=3):
+    """Короткая проверка до запроса: ключ, доступность адреса. Текст ошибки или None."""
+    if not prov:
+        return "Не выбран провайдер нейросети."
+    need_key = prov.get("id") in ("openai", "deepseek", "qwen", "openrouter") or prov.get("type") == "gigachat"
+    if need_key and not prov.get("key") and not prov.get("keyless"):
+        return "Не указан ключ API для «%s». Нажмите «Ключи» или выберите бесплатного провайдера (LLM7, Pollinations) либо локальную Ollama." % (prov.get("name") or prov.get("id"))
+    if prov.get("type") == "gigachat":
+        host, port, scheme = "ngw.devices.sberbank.ru", 9443, "https"
+    else:
+        base = (prov.get("base") or "").strip()
+        if not base:
+            return "Не указан адрес API для «%s»." % (prov.get("name") or prov.get("id"))
+        parsed = urlparse(base if "://" in base else "http://" + base)
+        host = parsed.hostname
+        if not host:
+            return "Непонятный адрес API: %s" % base
+        port = parsed.port or (443 if parsed.scheme == "https" else 80)
+        scheme = parsed.scheme or "http"
+    try:
+        sock = socket.create_connection((host, port), timeout=timeout)
+        sock.close()
+    except Exception as exc:
+        if prov.get("id") == "ollama":
+            return "Локальная модель Ollama не отвечает по адресу %s://%s:%s. Запустите Ollama или выберите другого провайдера." % (scheme, host, port)
+        return "Нет связи с «%s» (%s:%s — %s). Проверьте сеть и адрес API." % (prov.get("name") or prov.get("id"), host, port, exc)
+    return None
+
+
+def _urlopen(req, timeout, context, cancel=None):
+    if cancel is None:
+        with urllib.request.urlopen(req, timeout=timeout, context=context) as resp:
+            return json.load(resp)
+    holder = {"resp": None, "data": None, "err": None, "done": False}
+
+    def work():
+        try:
+            resp = urllib.request.urlopen(req, timeout=timeout, context=context)
+            holder["resp"] = resp
+            holder["data"] = json.load(resp)
+        except Exception as exc:
+            holder["err"] = exc
+        finally:
+            holder["done"] = True
+            resp = holder.get("resp")
+            if resp is not None:
+                try:
+                    resp.close()
+                except Exception:
+                    pass
+
+    thread = threading.Thread(target=work, daemon=True)
+    thread.start()
+    while not holder["done"]:
+        if _cancelled(cancel):
+            resp = holder.get("resp")
+            if resp is not None:
+                try:
+                    resp.close()
+                except Exception:
+                    pass
+            raise Cancelled("запрос отменён")
+        thread.join(0.15)
+    if holder["err"] is not None:
+        raise holder["err"]
+    return holder["data"]
+
 
 
 def load_settings():
@@ -89,12 +178,14 @@ def provider(settings=None, prov_id=None):
     return settings["providers"][0]
 
 
-def chat(messages, prov, timeout=120):
+def chat(messages, prov, timeout=45, cancel=None):
     """Один ответ целиком. Повторяет Pollinations при бесплатном пределе, как ИванКод."""
     global _POL_LAST
+    if _cancelled(cancel):
+        raise Cancelled("запрос отменён")
     if prov.get("type") == "gigachat":
         url = "https://gigachat.devices.sberbank.ru/api/v1/chat/completions"
-        headers = {"Content-Type": "application/json", "Authorization": "Bearer " + _giga_token(prov)}
+        headers = {"Content-Type": "application/json", "Authorization": "Bearer " + _giga_token(prov, cancel=cancel)}
         context = ssl._create_unverified_context()
     else:
         url = prov["base"].rstrip("/") + "/chat/completions"
@@ -108,29 +199,35 @@ def chat(messages, prov, timeout=120):
     if "pollinations" in (prov.get("base") or ""):
         gap = 31 - (time.time() - _POL_LAST)
         if gap > 0:
-            time.sleep(gap)
+            _sleep(gap, cancel)
         body["reasoning_effort"] = "low"
     data = json.dumps(body).encode("utf-8")
     last = None
     for attempt in range(2):
+        if _cancelled(cancel):
+            raise Cancelled("запрос отменён")
         req = urllib.request.Request(url, data=data, headers=headers)
         try:
-            with urllib.request.urlopen(req, timeout=timeout, context=context) as resp:
-                payload = json.load(resp)
+            payload = _urlopen(req, timeout, context, cancel)
             if "pollinations" in (prov.get("base") or ""):
                 _POL_LAST = time.time()
             return payload["choices"][0]["message"]["content"]
+        except Cancelled:
+            raise
         except urllib.error.HTTPError as exc:
             detail = exc.read().decode("utf-8", "replace")[:500]
             last = RuntimeError("HTTP %s: %s" % (exc.code, detail))
             if attempt == 0 and (exc.code == 402 or exc.code == 429) and "pollinations" in (prov.get("base") or ""):
-                time.sleep(31)
+                _sleep(31, cancel)
                 continue
             raise last
+        except Exception as exc:
+            last = exc
+            raise RuntimeError("не удалось получить ответ модели: %s" % exc)
     raise last
 
 
-def _giga_token(prov):
+def _giga_token(prov, cancel=None):
     slot = _GIGA.setdefault(prov.get("id") or "gigachat", {})
     if slot.get("token") and slot.get("exp", 0) > time.time() + 60:
         return slot["token"]
@@ -145,8 +242,7 @@ def _giga_token(prov):
             "Accept": "application/json",
         },
     )
-    with urllib.request.urlopen(req, timeout=30, context=ssl._create_unverified_context()) as resp:
-        payload = json.load(resp)
+    payload = _urlopen(req, 30, ssl._create_unverified_context(), cancel)
     slot["token"] = payload["access_token"]
     slot["exp"] = time.time() + 1500
     return slot["token"]

@@ -24,6 +24,7 @@ class Canvas(QWidget):
         self.view = view
         self.zoom = 1.25
         self.markup = True
+        self.pageless = False
         self.pages = []
         self.engine = None
         self.rects = []
@@ -42,9 +43,18 @@ class Canvas(QWidget):
 
     # --- вёрстка ----------------------------------------------------------
     @property
+    def _session(self):
+        sess = getattr(self, "own_session", None)
+        if sess is None:
+            sess = getattr(self.view, "own_session", None) or getattr(self.view, "session", None)
+        if sess is None:
+            sess = self.view.window.session
+        return sess
+
+    @property
     def doc(self):
         from .ui import target
-        return target(self.view.window.session.doc)
+        return target(self._session.doc)
 
     def relayout(self):
         t = time.time()
@@ -55,19 +65,27 @@ class Canvas(QWidget):
         self._geometry()
         self.update()
 
+    def set_pageless(self, on):
+        self.pageless = bool(on)
+        self.cache = {}
+        if self.pages:
+            self._geometry()
+        self.update()
+
     def _geometry(self):
         opts = render.Options(markup=self.markup)
         width = max([render.page_extent(p, opts)[0] for p in self.pages] + [595])
         self.rects = []
-        y = GAP
-        total_w = width * self.zoom + 2 * GAP
+        gap = 0 if self.pageless else GAP
+        y = gap
+        total_w = width * self.zoom + 2 * (gap or GAP)
         for p in self.pages:
             pw, ph = render.page_extent(p, opts)
             x = (max(total_w, self.view.viewport().width()) - pw * self.zoom) / 2
             self.rects.append(QRectF(x, y, pw * self.zoom, ph * self.zoom))
-            y += ph * self.zoom + GAP
-        self.setMinimumSize(int(total_w), int(y))
-        self.resize(max(int(total_w), self.view.viewport().width()), int(y))
+            y += ph * self.zoom + gap
+        self.setMinimumSize(int(total_w), int(y + (gap or GAP)))
+        self.resize(max(int(total_w), self.view.viewport().width()), int(y + (gap or GAP)))
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -87,7 +105,9 @@ class Canvas(QWidget):
     # --- рисование ------------------------------------------------------------
     def paintEvent(self, event):
         p = QPainter(self)
-        p.fillRect(self.rect(), QColor("#3A2A2E"))
+        from . import theme as T
+        desk = T.current()["paper"] if self.pageless else T.current()["bg_desk"]
+        p.fillRect(self.rect(), QColor(desk))
         clip = event.rect()
         dpr = self.devicePixelRatioF()
         for k, page in enumerate(self.pages):
@@ -99,7 +119,8 @@ class Canvas(QWidget):
             if img is None:
                 img = render.page_image(page, self.zoom, render.Options(markup=self.markup), self.engine, dpr)
                 self.cache[key] = img
-            p.fillRect(r.translated(3, 4), QColor(0, 0, 0, 90))
+            if not self.pageless:
+                p.fillRect(r.translated(3, 4), QColor(0, 0, 0, 90))
             p.drawImage(r.topLeft(), img)
         self._paint_selection(p)
         if self.caret is not None and self.blink and self.hasFocus():
@@ -325,7 +346,7 @@ class Canvas(QWidget):
     def _begin(self, typing=False):
         now = time.time()
         if not typing or now - self.typing_snapshot > 1.5:
-            self.view.window.session.snapshot()
+            self._session.snapshot()
         self.typing_snapshot = now if typing else 0.0
 
     def _commit(self, part):
@@ -415,10 +436,10 @@ class Canvas(QWidget):
         if ctrl and key == Qt.Key.Key_U:
             return self.toggle("underline")
         if ctrl and key == Qt.Key.Key_Z:
-            self.view.window._edit(self.view.window.session.undo)
+            self.view.window._edit(self._session.undo)
             return
         if ctrl and key == Qt.Key.Key_Y:
-            self.view.window._edit(self.view.window.session.redo)
+            self.view.window._edit(self._session.redo)
             return
         if ctrl and key == Qt.Key.Key_A:
             lines = list(self.all_lines())
@@ -577,12 +598,21 @@ class PageView(QScrollArea):
         super().__init__()
         self.window = window
         self.setWidgetResizable(False)
-        self.setStyleSheet("QScrollArea { background: #3A2A2E; border: none; }")
+        from . import theme as T
+        self.setStyleSheet("QScrollArea { background: %s; border: none; }" % T.current()["bg_desk"])
         self.canvas = Canvas(self)
         self.setWidget(self.canvas)
         self.setAlignment(Qt.AlignmentFlag.AlignHCenter)
 
+    def retint(self):
+        from . import theme as T
+        desk = T.current()["paper"] if getattr(self.canvas, "pageless", False) else T.current()["bg_desk"]
+        self.setStyleSheet("QScrollArea { background: %s; border: none; }" % desk)
+        self.canvas.cache = {}
+        self.canvas.update()
+
     def reload(self):
+
         self.canvas.relayout()
         if self.canvas.caret is None:
             for k, ln in self.canvas.all_lines():

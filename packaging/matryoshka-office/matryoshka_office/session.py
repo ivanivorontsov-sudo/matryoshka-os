@@ -74,21 +74,31 @@ class Session:
             self.log.append((tool, args, result))
         return data.get("say") or "", results
 
-    def ask(self, prompt, prov=None, confirm=None):
-        prov = prov or ai.provider()
-        messages = [
+    def messages(self, prompt):
+        return [
             {"role": "system", "content": SYSTEM % (json.dumps(self.doc.structure(), ensure_ascii=False, default=str)[:12000], tools.catalog())},
             {"role": "user", "content": prompt},
         ]
+
+    def complete(self, prompt, prov=None, cancel=None, timeout=45):
+        prov = prov or ai.provider()
+        messages = self.messages(prompt)
         reply = None
         for _ in range(3):
-            reply = ai.chat(messages, prov)
+            if cancel is not None and cancel.is_set():
+                raise ai.Cancelled("запрос отменён")
+            reply = ai.chat(messages, prov, timeout=timeout, cancel=cancel)
             try:
-                return reply, self.apply_reply(reply, confirm=confirm)
+                ai.parse_reply(reply)
+                return reply
             except Exception as exc:
                 messages.append({"role": "assistant", "content": reply})
                 messages.append({"role": "user", "content": "Ошибка формата: %s. Ответь строго одним JSON." % exc})
         raise RuntimeError("модель не вернула понятный JSON: %s" % (reply or ""))
+
+    def ask(self, prompt, prov=None, confirm=None, cancel=None, timeout=45):
+        reply = self.complete(prompt, prov=prov, cancel=cancel, timeout=timeout)
+        return reply, self.apply_reply(reply, confirm=confirm)
 
     def save(self, path=None):
         path = path or self.path

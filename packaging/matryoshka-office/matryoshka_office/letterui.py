@@ -35,14 +35,16 @@ class LetterArea(QWidget):
         super().__init__()
         from .ui import LetterView
         self.window = window
+        self.own_session = getattr(window, "session", None)
         box = QVBoxLayout(self)
         box.setContentsMargins(0, 0, 0, 0)
         box.setSpacing(0)
         self.ribbon = QToolBar()
-        self.ribbon.setStyleSheet("QToolBar { background: #3A1820; spacing: 4px; padding: 3px; } QToolButton { min-width: 26px; }")
+        from . import theme as T
+        self.ribbon.setStyleSheet(T.ribbon_qss("top"))
         box.addWidget(self.ribbon)
         self.ribbon2 = QToolBar()
-        self.ribbon2.setStyleSheet("QToolBar { background: #33141B; spacing: 4px; padding: 3px; }")
+        self.ribbon2.setStyleSheet(T.ribbon_qss("second"))
         box.addWidget(self.ribbon2)
         self.stack = QStackedWidget()
         box.addWidget(self.stack, 1)
@@ -55,6 +57,21 @@ class LetterArea(QWidget):
         self.canvas.changed.connect(self._changed)
         self._build()
         self.reload()
+
+    @property
+    def session(self):
+        return getattr(self, "own_session", None) or self.window.session
+
+    def retint(self):
+        from . import theme as T
+        self.ribbon.setStyleSheet(T.ribbon_qss("top"))
+        self.ribbon2.setStyleSheet(T.ribbon_qss("second"))
+        self.track.setStyleSheet("color: %s;" % T.current()["fg"])
+        self.markup.setStyleSheet("color: %s;" % T.current()["fg"])
+        if hasattr(self, "pages") and hasattr(self.pages, "retint"):
+            self.pages.retint()
+        if self.draft is not None and hasattr(self.draft, "retint"):
+            self.draft.retint()
 
     # --- лента ----------------------------------------------------------------
     def _build(self):
@@ -118,11 +135,12 @@ class LetterArea(QWidget):
             r2.addWidget(b)
         r2.addSeparator()
         self.track = QCheckBox("Исправления")
-        self.track.setStyleSheet("color: #FFF4E0;")
+        from . import theme as T
+        self.track.setStyleSheet("color: %s;" % T.current()["fg"])
         self.track.toggled.connect(self._track)
         r2.addWidget(self.track)
         self.markup = QCheckBox("Поля рецензирования")
-        self.markup.setStyleSheet("color: #FFF4E0;")
+        self.markup.setStyleSheet("color: %s;" % T.current()["fg"])
         self.markup.setChecked(True)
         self.markup.toggled.connect(self._markup)
         r2.addWidget(self.markup)
@@ -134,7 +152,7 @@ class LetterArea(QWidget):
         r2.addWidget(reject)
         r2.addSeparator()
         self.mode = QComboBox()
-        self.mode.addItems(["Разметка страницы", "Черновик"])
+        self.mode.addItems(["Разметка страницы", "Черновик", "Без страниц"])
         self.mode.currentIndexChanged.connect(self._mode)
         r2.addWidget(self.mode)
         self.zoom = QSlider(Qt.Orientation.Horizontal)
@@ -149,7 +167,7 @@ class LetterArea(QWidget):
     @property
     def doc(self):
         from .ui import target
-        return target(self.window.session.doc)
+        return target(self.session.doc)
 
     def reload(self):
         if self.stack.currentWidget() is self.pages:
@@ -241,13 +259,13 @@ class LetterArea(QWidget):
         paras = self._caret_paras()
         if not paras:
             return
-        self.window.session.snapshot()
+        self.session.snapshot()
         for p in paras:
             fn(p)
         self.canvas._commit(self.canvas.caret[1])
 
     def _doc_call(self, fn):
-        self.window.session.snapshot()
+        self.session.snapshot()
         msg = fn(self.doc)
         self.window.refresh()
         if msg:
@@ -299,7 +317,7 @@ class LetterArea(QWidget):
     def _list(self, kind):
         paras = self._caret_paras()
         body = self.doc.paragraphs()
-        self.window.session.snapshot()
+        self.session.snapshot()
         for p in paras:
             if p in body:
                 self.doc.set_list(body.index(p), kind)
@@ -325,7 +343,7 @@ class LetterArea(QWidget):
         form.addRow(bb)
         if dlg.exec() != QDialog.DialogCode.Accepted:
             return
-        self.window.session.snapshot()
+        self.session.snapshot()
         idx = self._body_index()
         r, c = rows.value(), cols.value()
         self.doc.insert_table(idx, r, c, [[""] * c for _ in range(r)])
@@ -366,7 +384,7 @@ class LetterArea(QWidget):
         got = menu.exec(QCursor.pos())
         if got is None:
             return
-        self.window.session.snapshot()
+        self.session.snapshot()
         if got is act_c:
             self.doc.autofit_table(idx, "contents")
         elif got is act_w:
@@ -405,7 +423,7 @@ class LetterArea(QWidget):
 
     def _tab_do(self, fn, drop_caret=False):
         try:
-            self.window.session.snapshot()
+            self.session.snapshot()
             msg = fn()
         except (ValueError, IndexError) as exc:
             QMessageBox.warning(self, "Таблица", str(exc))
@@ -537,7 +555,7 @@ class LetterArea(QWidget):
         path, _ = QFileDialog.getOpenFileName(self, "Рисунок", "", "Рисунки (*.png *.jpg *.jpeg *.gif)")
         if not path:
             return
-        self.window.session.snapshot()
+        self.session.snapshot()
         self.doc.insert_image(self._body_index(), path, 80)
         self.window.refresh()
 
@@ -546,17 +564,17 @@ class LetterArea(QWidget):
         dlg = EquationDialog(self)
         if dlg.exec() != QDialog.DialogCode.Accepted or not dlg.source():
             return
-        self.window.session.snapshot()
+        self.session.snapshot()
         self.doc.insert_equation(self._body_index(), dlg.source(), display=True)
         self.window.refresh()
 
     def _page_break(self):
-        self.window.session.snapshot()
+        self.session.snapshot()
         self.doc.insert_page_break(self._body_index())
         self.window.refresh()
 
     def _section_break(self):
-        self.window.session.snapshot()
+        self.session.snapshot()
         self.doc.split_section(self._body_index())
         self.window.refresh()
 
@@ -572,7 +590,7 @@ class LetterArea(QWidget):
     def _columns(self):
         n, ok = QInputDialog.getInt(self, "Колонки", "Число колонок в разделе:", 2, 1, 6)
         if ok:
-            self.window.session.snapshot()
+            self.session.snapshot()
             self.doc.set_section(self._section_index(), columns=n)
             self.window.refresh()
 
@@ -595,7 +613,7 @@ class LetterArea(QWidget):
         bb.rejected.connect(dlg.reject)
         form.addRow(bb)
         if dlg.exec() == QDialog.DialogCode.Accepted:
-            self.window.session.snapshot()
+            self.session.snapshot()
             self.doc.set_section(self._section_index(), orientation="landscape" if orient.currentIndex() else "portrait",
                                  margin_mm={k: v.value() for k, v in boxes.items()})
             self.window.refresh()
@@ -605,28 +623,28 @@ class LetterArea(QWidget):
         if not ok:
             return
         bottom, ok = QInputDialog.getText(self, "Колонтитулы", "Нижний колонтитул:", text=self.doc.footer_text(self._section_index()))
-        self.window.session.snapshot()
+        self.session.snapshot()
         self.doc.set_header(top, self._section_index())
         if ok:
             self.doc.set_footer(bottom, self._section_index())
         self.window.refresh()
 
     def _page_numbers(self):
-        self.window.session.snapshot()
+        self.session.snapshot()
         self.doc.set_page_numbers(self._section_index(), "Страница {PAGE} из {NUMPAGES}", align="center")
         self.window.refresh()
 
     def _footnote(self):
         text, ok = QInputDialog.getText(self, "Сноска", "Текст сноски:")
         if ok and text:
-            self.window.session.snapshot()
+            self.session.snapshot()
             self.doc.insert_footnote(self._body_index(), text)
             self.window.refresh()
 
     def _comment(self):
         text, ok = QInputDialog.getText(self, "Примечание", "Текст примечания:")
         if ok and text:
-            self.window.session.snapshot()
+            self.session.snapshot()
             self.doc.add_comment(self._body_index(), text, author=self.canvas.author())
             self.window.refresh()
 
@@ -648,9 +666,12 @@ class LetterArea(QWidget):
         if index == 1:
             if self.draft is None:
                 self.draft = self._draft_cls(self.window)
+                self.draft.own_session = self.session
                 self.stack.addWidget(self.draft)
             self.draft.reload()
             self.stack.setCurrentWidget(self.draft)
         else:
             self.stack.setCurrentWidget(self.pages)
+            if hasattr(self.pages, "canvas"):
+                self.pages.canvas.set_pageless(index == 2)
             self.pages.reload()
