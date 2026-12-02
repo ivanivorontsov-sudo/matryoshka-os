@@ -17,13 +17,21 @@ EKA2L1_GUIDE = "https://github.com/EKA2L1/EKA2L1/wiki/Installing-a-device"
 INFERNO_GUIDE = "https://chefkiss.dev/guides/inferno/"
 
 LAYERS = [
-    ("macos", "Программы macOS (Darling)", DARLING, "Командная строка macOS уверенно, простые окна — по мере готовности Darling. Сложные программы (Xcode, Adobe, магазин) не запускаются."),
+    ("macos", "Программы macOS (Darling)", DARLING, "Командная строка macOS и простые окна Cocoa (текст, кнопки) работают. Сложные программы (Xcode, Adobe, магазин) и игры с OpenGL или Metal могут отображаться неверно или не запускаться."),
     ("ios", "Старые игры iPhone (touchHLE)", TOUCHHLE, "32-битные игры iPhone OS 2–4.0 в расшифрованном виде. 64-битные приложения не поддерживаются."),
     ("inferno", "Среда iOS (Inferno, нужна ваша прошивка)", INFERNO, "Эмуляция iPhone 11 целиком. Нужен ваш IPSW с серверов Apple и ключ SEP. Очень медленно без ускорения, экспериментально."),
     ("j2me", "Java кнопочных телефонов (FreeJ2ME-Plus)", FREEJ2ME, "Игры и программы MIDP (.jar и .jad) для Nokia, Sony Ericsson, Samsung, Siemens и других."),
     ("symbian", "Программы Symbian и N-Gage (EKA2L1)", EKA2L1, "Нужна прошивка вашего телефона Nokia (ROM и RPKG или файлы прошивки). Без неё эмулятор не запускает программы."),
     ("wm", "Программы Windows Mobile и Pocket PC (PocketHLE)", POCKETHLE_GUI, "Ранний экспериментальный слой для старых КПК: идут отдельные игры. Это не Windows Phone."),
     ("wp", "Windows Phone 7/8/10", None, "Рабочего эмулятора Windows Phone для Linux нет. Файлы .xap и .appx телефона здесь не запустить."),
+    ("amiga", "Программы Amiga (FS-UAE)", "/usr/bin/fs-uae", "Образы дисков .adf, .ipf, .hdf. Нужна ваша копия Kickstart (ROM) для многих программ."),
+    ("atari-st", "Программы Atari ST (Hatari)", "/usr/bin/hatari", "Образы дисков .st, .stx, .msa и программы TOS. Продвинутые режимы могут требовать ваш образ TOS."),
+    ("c64", "Программы Commodore 64 (VICE)", "/usr/bin/x64sc", "Образы дисков .d64, .t64, ленты и картриджи Commodore 64."),
+    ("palm", "Программы Palm OS", None, "Готового открытого эмулятора Palm OS в составе Матрёшки нет. Файлы .prc и .pdb здесь не запустить."),
+    ("blackberry", "Программы BlackBerry", None, "Рабочего открытого эмулятора BlackBerry OS или BlackBerry 10 для Linux нет."),
+    ("kaios", "Программы KaiOS", None, "Отдельного открытого эмулятора KaiOS нет. Эти программы близки к веб-приложениям Firefox OS и здесь не запускаются."),
+    ("sailfish", "Программы Sailfish OS", None, "Открытого готового эмулятора Sailfish OS, который можно встроить в Матрёшку, нет."),
+    ("harmony", "Программы HarmonyOS и OpenHarmony", None, "Готового открытого эмулятора HarmonyOS в составе Матрёшки нет. Файлы .hap здесь не запустить."),
 ]
 
 def say(text, title="Матрёшка", kind="msgbox"):
@@ -51,7 +59,7 @@ def missing(layer):
     name = dict((k, n) for k, n, _p, _d in LAYERS).get(layer, layer)
     if os.path.exists(os.path.join(STATE, "pending")):
         return say("%s ещё устанавливается. Подключите интернет: недостающие части поставятся сами в течение нескольких минут, затем откройте файл снова." % name)
-    return say("%s не установлен. Установите обновление Матрёшки 18.6.21 или новее через «Копия и обновление Матрёшки»." % name)
+    return say("%s не установлен. Установите обновление Матрёшки 18.6.22 или новее через «Копия и обновление Матрёшки»." % name)
 
 def userdir(*parts):
     d = os.path.join(DATA, *parts)
@@ -360,6 +368,74 @@ INFERNO_README = """Среда iOS (Inferno, ChefKiss)
 App Store, iCloud и Apple Pay в эмуляторе не работают.
 """
 
+
+def which_or(path, *names):
+    if path and os.path.exists(path):
+        return path
+    for n in names:
+        w = shutil.which(n)
+        if w:
+            return w
+    return None
+
+def run_emu(binary, args=None, missing_id=None):
+    cmd = which_or(binary, os.path.basename(binary) if binary else "")
+    if not cmd:
+        return missing(missing_id or "слой")
+    argv = [cmd] + (args or [])
+    return subprocess.call(argv)
+
+def run_amiga(path=None):
+    cmd = which_or("/usr/bin/fs-uae", "fs-uae")
+    if not cmd:
+        return missing("amiga")
+    args = [cmd]
+    if path:
+        low = path.lower()
+        if low.endswith((".adf", ".adz", ".ipf", ".dms")):
+            args.append("floppy_drive_0=" + os.path.abspath(path))
+        elif low.endswith((".hdf", ".hdz")):
+            args.append("hard_drive_0=" + os.path.abspath(path))
+        else:
+            args.append(os.path.abspath(path))
+    return subprocess.call(args)
+
+def run_atari_st(path=None):
+    cmd = which_or("/usr/bin/hatari", "hatari")
+    if not cmd:
+        return missing("atari-st")
+    args = [cmd]
+    if path:
+        args.append(os.path.abspath(path))
+    return subprocess.call(args)
+
+def run_c64(path=None):
+    cmd = which_or("/usr/bin/x64sc", "x64sc", "x64")
+    if not cmd:
+        return missing("c64")
+    args = [cmd]
+    if path:
+        args.append(os.path.abspath(path))
+    return subprocess.call(args)
+
+def run_none(layer):
+    return say(dict((k, d) for k, _n, _p, d in LAYERS)[layer], kind="sorry")
+
+def run_palm(path=None):
+    return run_none("palm")
+
+def run_blackberry(path=None):
+    return run_none("blackberry")
+
+def run_kaios(path=None):
+    return run_none("kaios")
+
+def run_sailfish(path=None):
+    return run_none("sailfish")
+
+def run_harmony(path=None):
+    return run_none("harmony")
+
 def open_file(path):
     p = os.path.abspath(path)
     low = p.lower().rstrip("/")
@@ -387,6 +463,18 @@ def open_file(path):
         if ext == "xap" and not is_wp_xap(p):
             return say("Это приложение Silverlight (.xap) для браузера, а не для телефона. Silverlight больше не поддерживается браузерами.", kind="sorry")
         return run_wp(p)
+    if ext in ("adf", "adz", "ipf", "dms", "hdf", "hdz"):
+        return run_amiga(p)
+    if ext in ("st", "stx", "msa", "dim"):
+        return run_atari_st(p)
+    if ext in ("d64", "t64", "g64", "tap", "prg", "crt"):
+        return run_c64(p)
+    if ext in ("prc", "pdb"):
+        return run_palm(p)
+    if ext in ("cod", "alx", "bar"):
+        return run_blackberry(p)
+    if ext == "hap":
+        return run_harmony(p)
     return say("Матрёшка не знает, как открыть этот файл другой платформы.", kind="sorry")
 
 def status():
@@ -396,9 +484,9 @@ def status():
         out.append({"id": k, "name": n, "state": st, "about": d})
     return out
 
-RUN = {"macos": run_macos, "ios": run_ios, "inferno": run_inferno, "j2me": run_j2me, "symbian": run_symbian, "wm": run_wm, "wp": run_wp}
+RUN = {"macos": run_macos, "ios": run_ios, "inferno": run_inferno, "j2me": run_j2me, "symbian": run_symbian, "wm": run_wm, "wp": run_wp, "amiga": run_amiga, "atari-st": run_atari_st, "c64": run_c64, "palm": run_palm, "blackberry": run_blackberry, "kaios": run_kaios, "sailfish": run_sailfish, "harmony": run_harmony}
 
-FILTER = "Программы других платформ (*.ipa *.app *.dmg *.pkg *.jar *.jad *.sis *.sisx *.cab *.xap *.appx);;Все файлы (*)"
+FILTER = "Программы других платформ (*.ipa *.app *.dmg *.pkg *.jar *.jad *.sis *.sisx *.cab *.xap *.appx *.adf *.st *.d64 *.prc *.hap);;Все файлы (*)"
 
 def window():
     from PyQt6.QtWidgets import QApplication, QWidget, QVBoxLayout, QHBoxLayout, QListWidget, QListWidgetItem, QPushButton, QLabel, QFileDialog

@@ -135,13 +135,18 @@ class Messages(unittest.TestCase):
         r = subprocess.run([sys.executable, os.path.join(LIB, "compat.py"), "wp"], capture_output=True, text=True, env=dict(os.environ))
         self.assertIn("не существует", r.stdout)
 
+    def test_missing_platforms_are_honest(self):
+        for layer, word in (("palm", "Palm"), ("blackberry", "BlackBerry"), ("kaios", "KaiOS"), ("sailfish", "Sailfish"), ("harmony", "HarmonyOS")):
+            r = subprocess.run([sys.executable, os.path.join(LIB, "compat.py"), layer], capture_output=True, text=True, env=dict(os.environ))
+            self.assertIn(word, r.stdout, layer)
+
     def test_missing_layer(self):
         r = subprocess.run([sys.executable, os.path.join(LIB, "compat.py"), "j2me"], capture_output=True, text=True, env=dict(os.environ))
         self.assertIn("не установлен", r.stdout)
 
     def test_status(self):
         ids = [s["id"] for s in compat.status()]
-        self.assertEqual(ids, ["macos", "ios", "inferno", "j2me", "symbian", "wm", "wp"])
+        self.assertEqual(ids, ["macos", "ios", "inferno", "j2me", "symbian", "wm", "wp", "amiga", "atari-st", "c64", "palm", "blackberry", "kaios", "sailfish", "harmony"])
 
 
 class Integration(unittest.TestCase):
@@ -184,6 +189,13 @@ class Integration(unittest.TestCase):
         t = open(os.path.join(LIB, "run.py"), encoding="utf-8").read()
         self.assertIn("compat.run_jar(path)", t)
         self.assertIn("compat.is_wince_exe(path)", t)
+
+    def test_open_routes_classic_disks(self):
+        src = open(os.path.join(LIB, "compat.py"), encoding="utf-8").read()
+        self.assertIn('if ext in ("adf", "adz", "ipf", "dms", "hdf", "hdz")', src)
+        self.assertIn("run_amiga", src)
+        self.assertIn("run_atari_st", src)
+        self.assertIn("run_c64", src)
 
 
 if __name__ == "__main__":

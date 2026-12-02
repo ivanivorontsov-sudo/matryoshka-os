@@ -31,4 +31,5 @@ while read -r n u s; do
   esac
 done < "$D/sources.txt"
 cp "$D/LICENSES.md" "$T/LICENSES.md"
+if [ -f "$D/darling-x11/X11" ]; then mkdir -p "$T/darling-x11"; cp "$D/darling-x11/X11" "$T/darling-x11/X11"; chmod 755 "$T/darling-x11/X11"; fi
 chmod -R a+rX "$T"

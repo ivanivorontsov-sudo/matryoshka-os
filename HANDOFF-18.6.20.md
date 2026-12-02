@@ -22,6 +22,10 @@ git checkout 18.6.20-wip
 
 18.6.20 выпущен. Слои совместимости из плана ниже сделаны и выпущены в 18.6.21: код `usr/lib/matryoshka/compat.py`, служба `matryoshka-compat-setup`, рецепты, патчи Darling и список источников с SHA256 в `packaging/compat/`. Подробности, проверки и известные ограничения — в `docs/RELEASE-NOTES-18.6.21.md`. Открытая задача: окна Cocoa в Darling создаются, но остаются чёрными.
 
+## Статус на 2 декабря 2026
+
+18.6.22 выпущен. Чёрные окна Cocoa в Darling исправлены: содержимое окна рисуется в память (Onyx2D), а на экран выводится через XPutImage, а не через сломанный путь OpenGL/EGL. Патч: `packaging/compat/patches/darling-x11-software-blit.patch`. В слои добавлены FS-UAE, Hatari, VICE и честные сообщения для Palm OS, BlackBerry, KaiOS, Sailfish OS и HarmonyOS.
+
 ## Цель 18.6.20
 
 Выпуск Матрёшки 18.6.20 строится поверх 18.6.19 (коммит `7adb724`, ветка `cursor/desktop-av-boot-18-6-7-c1b8`, локально раньше называлась `zoomfix`).

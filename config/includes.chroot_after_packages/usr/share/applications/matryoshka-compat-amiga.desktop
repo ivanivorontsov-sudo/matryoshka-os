@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Программы Amiga (FS-UAE)
+Comment=Программы Amiga (FS-UAE)
+Exec=matryoshka-compat amiga
+Icon=applications-games
+Categories=X-Matryoshka;Emulator;Game;
+NoDisplay=false

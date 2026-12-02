@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Программы Atari ST (Hatari)
+Comment=Программы Atari ST (Hatari)
+Exec=matryoshka-compat atari-st
+Icon=applications-games
+Categories=X-Matryoshka;Emulator;Game;
+NoDisplay=false
