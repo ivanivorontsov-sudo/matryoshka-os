@@ -17,8 +17,8 @@ EKA2L1_GUIDE = "https://github.com/EKA2L1/EKA2L1/wiki/Installing-a-device"
 INFERNO_GUIDE = "https://chefkiss.dev/guides/inferno/"
 
 LAYERS = [
-    ("macos", "Программы macOS (Darling)", DARLING, "Командная строка macOS и простые окна Cocoa (текст, кнопки) работают. Сложные программы (Xcode, Adobe, магазин) и игры с OpenGL или Metal могут отображаться неверно или не запускаться."),
-    ("ios", "Старые игры iPhone (touchHLE)", TOUCHHLE, "32-битные игры iPhone OS 2–4.0 в расшифрованном виде. 64-битные приложения не поддерживаются."),
+    ("macos", "Программы macOS (Darling)", DARLING, "Командная строка macOS, окна Cocoa и программы с OpenGL. Файлы .app и .dmg открываются двойным щелчком. Сложные пакеты (Xcode, Adobe, магазин) и Metal по-прежнему могут не работать."),
+    ("ios", "Старые игры iPhone (touchHLE)", TOUCHHLE, "32-битные игры iPhone OS 2–4.0 в расшифрованном виде. В окне запуска есть библиотека с обложками, полноэкранный режим, масштаб картинки и управление с клавиатуры или геймпада. 64-битные приложения не поддерживаются."),
     ("inferno", "Среда iOS (Inferno, нужна ваша прошивка)", INFERNO, "Эмуляция iPhone 11 целиком. Нужен ваш IPSW с серверов Apple и ключ SEP. Очень медленно без ускорения, экспериментально."),
     ("j2me", "Java кнопочных телефонов (FreeJ2ME-Plus)", FREEJ2ME, "Игры и программы MIDP (.jar и .jad) для Nokia, Sony Ericsson, Samsung, Siemens и других."),
     ("symbian", "Программы Symbian и N-Gage (EKA2L1)", EKA2L1, "Нужна прошивка вашего телефона Nokia (ROM и RPKG или файлы прошивки). Без неё эмулятор не запускает программы."),
@@ -59,7 +59,7 @@ def missing(layer):
     name = dict((k, n) for k, n, _p, _d in LAYERS).get(layer, layer)
     if os.path.exists(os.path.join(STATE, "pending")):
         return say("%s ещё устанавливается. Подключите интернет: недостающие части поставятся сами в течение нескольких минут, затем откройте файл снова." % name)
-    return say("%s не установлен. Установите обновление Матрёшки 18.6.22 или новее через «Копия и обновление Матрёшки»." % name)
+    return say("%s не установлен. Установите обновление Матрёшки 18.6.23 или новее через «Копия и обновление Матрёшки»." % name)
 
 def userdir(*parts):
     d = os.path.join(DATA, *parts)
@@ -176,17 +176,246 @@ def ios_verdict(meta):
         return "new"
     return "ok"
 
+
+def load_apple_prefs():
+    cur = {"fullscreen": False, "scale": 2}
+    try:
+        with open(os.path.join(DATA, "apple-ui.json"), encoding="utf-8") as f:
+            cur.update(json.load(f))
+    except Exception:
+        pass
+    return cur
+
+def save_apple_prefs(cur):
+    os.makedirs(DATA, exist_ok=True)
+    with open(os.path.join(DATA, "apple-ui.json"), "w", encoding="utf-8") as f:
+        json.dump(cur, f, ensure_ascii=False, indent=1)
+
+def ios_extra_args(prefs=None):
+    prefs = prefs or load_apple_prefs()
+    args = ["--gles1=gles1_on_gl2"]
+    if prefs.get("fullscreen"):
+        args.append("--fullscreen")
+    try:
+        scale = int(prefs.get("scale") or 1)
+    except Exception:
+        scale = 1
+    if scale > 1:
+        args.append("--scale-hack=%d" % scale)
+    return args
+
+def _png_ok(data):
+    return isinstance(data, (bytes, bytearray)) and data.startswith(b"\x89PNG\r\n\x1a\n")
+
+def decode_cgbi(data):
+    if not _png_ok(data) or b"CgBI" not in data[:64]:
+        return bytes(data) if _png_ok(data) else None
+    import zlib, struct as st
+    i = 8
+    width = height = 0
+    raw = b""
+    while i + 8 <= len(data):
+        ln, typ = st.unpack(">I4s", data[i:i + 8])
+        body = data[i + 8:i + 8 + ln]
+        i = i + 12 + ln
+        if typ == b"IHDR" and len(body) >= 13:
+            width, height = st.unpack(">II", body[:8])
+        elif typ == b"IDAT":
+            raw += body
+        elif typ == b"IEND":
+            break
+    if width <= 0 or height <= 0:
+        return None
+    try:
+        dec = zlib.decompress(raw, -15)
+    except Exception:
+        try:
+            dec = zlib.decompress(raw)
+        except Exception:
+            return None
+    stride = width * 4
+    def paeth(a, b, c):
+        p = a + b - c
+        pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+        if pa <= pb and pa <= pc:
+            return a
+        if pb <= pc:
+            return b
+        return c
+    rows = []
+    prev = bytearray(stride)
+    pos = 0
+    for _y in range(height):
+        if pos + 1 + stride > len(dec):
+            return None
+        ft = dec[pos]
+        pos += 1
+        row = bytearray(dec[pos:pos + stride])
+        pos += stride
+        for x in range(stride):
+            left = row[x - 4] if x >= 4 else 0
+            up = prev[x]
+            ul = prev[x - 4] if x >= 4 else 0
+            if ft == 1:
+                row[x] = (row[x] + left) & 255
+            elif ft == 2:
+                row[x] = (row[x] + up) & 255
+            elif ft == 3:
+                row[x] = (row[x] + ((left + up) // 2)) & 255
+            elif ft == 4:
+                row[x] = (row[x] + paeth(left, up, ul)) & 255
+        prev = bytearray(row)
+        for x in range(0, stride, 4):
+            b, g, r, a = row[x], row[x + 1], row[x + 2], row[x + 3]
+            if a and a < 255:
+                r, g, b = min(255, r * 255 // a), min(255, g * 255 // a), min(255, b * 255 // a)
+            row[x], row[x + 1], row[x + 2], row[x + 3] = r, g, b, a
+        rows.append(b"\x00" + bytes(row))
+    out = b"\x89PNG\r\n\x1a\n"
+    def chunk(typ, body):
+        crc = zlib.crc32(typ + body) & 0xffffffff
+        return st.pack(">I", len(body)) + typ + body + st.pack(">I", crc)
+    out += chunk(b"IHDR", st.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
+    out += chunk(b"IDAT", zlib.compress(b"".join(rows), 9))
+    out += chunk(b"IEND", b"")
+    return out
+
+def app_display_name(meta, path):
+    info = (meta or {}).get("info") or {}
+    return info.get("CFBundleDisplayName") or info.get("CFBundleName") or os.path.splitext(os.path.basename(str(path).rstrip("/")))[0]
+
+def ipa_cover(path, dest_dir=None):
+    dest_dir = dest_dir or userdir("covers")
+    base = os.path.splitext(os.path.basename(path))[0]
+    dest = os.path.join(dest_dir, base + ".png")
+    if os.path.exists(dest) and os.path.getsize(dest) > 32:
+        return dest
+    try:
+        z = zipfile.ZipFile(path)
+    except Exception:
+        return None
+    names = z.namelist()
+    prefer = []
+    for n in names:
+        ln = n.lower()
+        bn = os.path.basename(ln)
+        if bn in ("itunesartwork", "itunesartwork@2x", "icon.png", "icon@2x.png", "icon-72.png", "icon-76.png", "icon-120.png"):
+            prefer.append(n)
+        elif "itunesartwork" in bn or bn.startswith("icon") and bn.endswith(".png"):
+            prefer.append(n)
+    info = {}
+    plists = [n for n in names if n.startswith("Payload/") and n.count("/") == 2 and n.endswith(".app/Info.plist")]
+    if plists:
+        try:
+            info = plistlib.loads(z.read(plists[0]))
+        except Exception:
+            info = {}
+        icon = info.get("CFBundleIconFile") or ""
+        if icon:
+            app = plists[0][:-len("Info.plist")]
+            for cand in (icon, icon + ".png", icon + "@2x.png"):
+                n = app + cand
+                if n in z.NameToInfo:
+                    prefer.insert(0, n)
+    seen = set()
+    for n in prefer + names:
+        if n in seen:
+            continue
+        seen.add(n)
+        bn = os.path.basename(n).lower()
+        if not (bn.startswith("icon") or "itunesartwork" in bn or bn.endswith(".png")):
+            continue
+        try:
+            raw = z.read(n)
+        except Exception:
+            continue
+        data = decode_cgbi(raw) if raw.startswith(b"\x89PNG") else None
+        if data is None and raw[:3] == b"\xff\xd8\xff":
+            dest_j = os.path.join(dest_dir, base + ".jpg")
+            open(dest_j, "wb").write(raw)
+            return dest_j
+        if data is None and raw.startswith(b"\x89PNG"):
+            data = raw
+        if data:
+            open(dest, "wb").write(data)
+            return dest
+    return None
+
+def list_ios_library():
+    dirs = [
+        os.path.join(DATA, "touchhle", "touchHLE_apps"),
+        os.path.join(HOME, "Игры", "iOS"),
+        os.path.join(HOME, "Games", "iOS"),
+    ]
+    out, seen = [], set()
+    for d in dirs:
+        if not os.path.isdir(d):
+            continue
+        for n in sorted(os.listdir(d)):
+            p = os.path.join(d, n)
+            if not os.path.isfile(p) or not n.lower().endswith(".ipa"):
+                continue
+            ap = os.path.abspath(p)
+            if ap in seen:
+                continue
+            seen.add(ap)
+            meta = ipa_info(p)
+            out.append({"path": p, "name": app_display_name(meta, p), "cover": ipa_cover(p), "meta": meta, "verdict": ios_verdict(meta) if meta else "ok"})
+    return out
+
+def macos_shortcut(path, meta=None):
+    meta = meta or app_info_dir(path)
+    name = app_display_name(meta, path)
+    safe = "".join(ch if ch.isalnum() or ch in "-_." else "-" for ch in name)[:60] or "app"
+    desk_dir = os.path.join(HOME, ".local", "share", "applications")
+    os.makedirs(desk_dir, exist_ok=True)
+    desk = os.path.join(desk_dir, "matryoshka-macos-%s.desktop" % safe)
+    icon = "application-x-apple-app-bundle"
+    icns = None
+    info = (meta or {}).get("info") or {}
+    icn = info.get("CFBundleIconFile") or "AppIcon"
+    for cand in (icn, icn + ".icns", "AppIcon.icns"):
+        pth = os.path.join(path, "Contents", "Resources", cand)
+        if os.path.isfile(pth):
+            icns = pth
+            break
+    if icns and shutil.which("convert"):
+        png = os.path.join(userdir("covers"), safe + ".png")
+        if subprocess.call(["convert", icns + "[0]", png], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) == 0 and os.path.exists(png):
+            icon = png
+    open(desk, "w", encoding="utf-8").write("[Desktop Entry]\nType=Application\nName=%s\nExec=matryoshka-compat open %s\nIcon=%s\nCategories=X-Matryoshka;\n" % (name, path.replace(" ", "\\ "), icon))
+    return desk
+
+def write_ios_help():
+    p = os.path.join(userdir("touchhle"), "Управление.txt")
+    if os.path.exists(p):
+        return p
+    open(p, "w", encoding="utf-8").write(
+        "Управление в старых играх iPhone (touchHLE)\n\n"
+        "Мышь: нажатие по экрану — касание. Правая кнопка мыши — наклон устройства.\n"
+        "Клавиатура: стрелки и WASD часто идут как крестовина; Enter и пробел — как кнопки A/B или касание, в зависимости от игры.\n"
+        "Геймпад: любой стандартный контроллер (Xbox, PlayStation и другие, которые видит система) подключается сам. Оси можно настроить параметрами --button-to-touch, --dpad-to-touch и --stick-to-touch.\n"
+        "Картинка: масштаб задаётся в окне «Яблочные программы» (это --scale-hack). Полноэкранный режим — там же. Сглаживание картинки при увеличении делает слой GLES1 поверх обычного OpenGL.\n"
+        "Подробности — в файле OPTIONS_HELP.txt рядом с программой.\n"
+    )
+    return p
+
 def run_ios(path=None):
     if not ready("ios"):
         return missing("ios")
     d = userdir("touchhle")
     for n in ("touchHLE_dylibs", "touchHLE_fonts", "touchHLE_default_options.txt", "OPTIONS_HELP.txt", "LICENSE"):
         src, dst = os.path.join(BASE, "touchhle", n), os.path.join(d, n)
-        if os.path.exists(src) and not os.path.lexists(dst):
+        if not os.path.exists(src):
+            continue
+        if os.path.islink(dst) and not os.path.exists(dst):
+            os.remove(dst)
+        if not os.path.lexists(dst):
             os.symlink(src, dst)
     apps = os.path.join(d, "touchHLE_apps")
     os.makedirs(apps, exist_ok=True)
-    args = [TOUCHHLE]
+    write_ios_help()
+    args = [TOUCHHLE] + ios_extra_args()
     if path:
         meta = ipa_info(path) if os.path.isfile(path) else app_info_dir(path)
         v = ios_verdict(meta) if meta else "ok"
@@ -339,6 +568,11 @@ def run_macos(path=None):
         arch = meta.get("arch") or []
         if arch and not any(a["cpu"] in (CPU_X86, CPU_X86_64) for a in arch):
             return say("Эта программа macOS собрана только для процессоров Apple (ARM). Darling запускает программы для Intel (x86-64), перевода ARM на x86 в нём пока нет.", kind="sorry")
+    if meta and os.path.isdir(path):
+        try:
+            macos_shortcut(path, meta)
+        except Exception:
+            pass
     rc = darling_shell("open %s || exec %s" % (q(darling_path(path)), q(darling_path(path))))
     if rc != 0:
         say("Программа macOS не запустилась или закрылась с ошибкой. Darling хорошо выполняет командную строку macOS, а окна поддерживает лишь частично: сложные программы пока не работают. Список проверенного: https://appdb.darlinghq.org/", kind="sorry")
@@ -488,44 +722,205 @@ RUN = {"macos": run_macos, "ios": run_ios, "inferno": run_inferno, "j2me": run_j
 
 FILTER = "Программы других платформ (*.ipa *.app *.dmg *.pkg *.jar *.jad *.sis *.sisx *.cab *.xap *.appx *.adf *.st *.d64 *.prc *.hap);;Все файлы (*)"
 
-def window():
-    from PyQt6.QtWidgets import QApplication, QWidget, QVBoxLayout, QHBoxLayout, QListWidget, QListWidgetItem, QPushButton, QLabel, QFileDialog
-    app = QApplication(sys.argv)
+
+def window(focus=None):
+    from PyQt6.QtCore import Qt, QSize
+    from PyQt6.QtGui import QIcon, QFont, QPixmap
+    from PyQt6.QtWidgets import (
+        QApplication, QWidget, QVBoxLayout, QHBoxLayout, QListWidget, QListWidgetItem,
+        QPushButton, QLabel, QFileDialog, QCheckBox, QComboBox, QFrame, QSplitter,
+    )
+    app = QApplication.instance() or QApplication(sys.argv)
     try:
         sys.path.insert(0, "/usr/lib/matryoshka")
         import common as C
         C.qt_ru(app)
     except Exception:
         pass
-    w = QWidget(); w.setWindowTitle("Программы других платформ"); w.resize(720, 560)
+    prefs = load_apple_prefs()
+    w = QWidget()
+    w.setObjectName("AppleRoot")
+    w.setWindowTitle("Яблочные программы и другие платформы")
+    w.resize(960, 640)
+    w.setStyleSheet(
+        "#AppleRoot{background:#eef1f7;}"
+        "QLabel#Title{font-size:22px;font-weight:600;color:#152033;}"
+        "QLabel#Lead,QLabel#Hint,QLabel#About{color:#3b4558;font-size:13px;}"
+        "QListWidget{background:#fff;border:1px solid #d5dbe8;border-radius:10px;padding:6px;font-size:14px;}"
+        "QListWidget::item{padding:8px;border-radius:8px;}"
+        "QListWidget::item:selected{background:#2b5ad7;color:#fff;}"
+        "QPushButton{background:#2b5ad7;color:#fff;border:0;border-radius:8px;padding:8px 16px;font-weight:600;}"
+        "QPushButton:hover{background:#1f49c2;}"
+        "QPushButton#Ghost{background:#fff;color:#152033;border:1px solid #d5dbe8;}"
+        "QFrame#Card{background:#fff;border:1px solid #d5dbe8;border-radius:12px;}"
+        "QCheckBox,QComboBox{font-size:14px;color:#152033;}"
+    )
     v = QVBoxLayout(w)
-    l = QLabel("Матрёшка запускает часть программ с других систем через открытые эмуляторы. Совместимость у каждого слоя своя, ниже честно написано, что он умеет. Прошивки, IPA, ROM и программы из магазинов в Матрёшку не входят: используйте свои файлы, на которые у вас есть право.")
-    l.setWordWrap(True); v.addWidget(l)
-    lst = QListWidget(); v.addWidget(lst, 1)
-    about = QLabel(); about.setWordWrap(True); v.addWidget(about)
+    v.setContentsMargins(18, 16, 18, 16)
+    title = QLabel("Яблочные программы и другие платформы")
+    title.setObjectName("Title")
+    v.addWidget(title)
+    lead = QLabel("Матрёшка запускает часть программ с других систем через открытые эмуляторы. Совместимость у каждого слоя своя: ниже честно написано, что он умеет. Прошивки, IPA, ROM и программы из магазинов в Матрёшку не входят — используйте свои файлы, на которые у вас есть право. Файлы .app, .dmg и .ipa открываются двойным щелчком.")
+    lead.setObjectName("Lead")
+    lead.setWordWrap(True)
+    v.addWidget(lead)
+    split = QSplitter()
+    split.setChildrenCollapsible(False)
+    v.addWidget(split, 1)
+    lst = QListWidget()
+    lst.setMinimumWidth(340)
+    split.addWidget(lst)
+    right = QFrame()
+    right.setObjectName("Card")
+    rv = QVBoxLayout(right)
+    rv.setContentsMargins(14, 14, 14, 14)
+    about = QLabel()
+    about.setObjectName("About")
+    about.setWordWrap(True)
+    rv.addWidget(about)
+    opts = QFrame()
+    oh = QHBoxLayout(opts)
+    oh.setContentsMargins(0, 0, 0, 0)
+    full = QCheckBox("Полный экран")
+    full.setChecked(bool(prefs.get("fullscreen")))
+    scale = QComboBox()
+    scale.addItem("Масштаб 1×", 1)
+    scale.addItem("Масштаб 2× (резче)", 2)
+    scale.addItem("Масштаб 3×", 3)
+    want = int(prefs.get("scale") or 2)
+    scale.setCurrentIndex({1: 0, 2: 1, 3: 2}.get(want, 1))
+    hint = QLabel("Клавиатура: стрелки и WASD. Геймпад подключается сам. Сглаживание — слой GLES1 на OpenGL.")
+    hint.setObjectName("Hint")
+    hint.setWordWrap(True)
+    oh.addWidget(full)
+    oh.addWidget(scale)
+    oh.addWidget(hint, 1)
+    rv.addWidget(opts)
+    lib = QListWidget()
+    lib.setViewMode(QListWidget.ViewMode.IconMode)
+    lib.setIconSize(QSize(96, 96))
+    lib.setResizeMode(QListWidget.ResizeMode.Adjust)
+    lib.setMovement(QListWidget.Movement.Static)
+    lib.setWordWrap(True)
+    lib.setGridSize(QSize(128, 148))
+    rv.addWidget(lib, 1)
+    empty = QLabel("В библиотеке пока нет игр. Нажмите «Добавить в библиотеку…» и выберите расшифрованный файл .ipa (iPhone OS 2–4.0).")
+    empty.setObjectName("Hint")
+    empty.setWordWrap(True)
+    rv.addWidget(empty)
+    split.addWidget(right)
+    split.setStretchFactor(0, 1)
+    split.setStretchFactor(1, 2)
+
+    def store_prefs():
+        cur = {"fullscreen": full.isChecked(), "scale": scale.currentData()}
+        save_apple_prefs(cur)
+        return cur
+
     def fill():
         lst.clear()
-        for s in status():
-            mark = "✔ " if s["state"] == "установлен" else ("✖ " if s["state"] == "нет эмулятора" else "… ")
-            it = QListWidgetItem(mark + s["name"] + " — " + s["state"]); it.setData(256, s["id"]); it.setData(257, s["about"]); lst.addItem(it)
-    fill()
-    lst.currentItemChanged.connect(lambda it, _p: about.setText(it.data(257) if it else ""))
-    h = QHBoxLayout(); v.addLayout(h)
-    def start():
+        focus_row = 0
+        for i, sstat in enumerate(status()):
+            mark = "✔ " if sstat["state"] == "установлен" else ("✖ " if sstat["state"] == "нет эмулятора" else "… ")
+            it = QListWidgetItem(mark + sstat["name"] + " — " + sstat["state"])
+            it.setData(256, sstat["id"])
+            it.setData(257, sstat["about"])
+            lst.addItem(it)
+            if focus and sstat["id"] == focus:
+                focus_row = i
+        if lst.count():
+            lst.setCurrentRow(focus_row)
+
+    def fill_lib():
+        lib.clear()
+        items = list_ios_library()
+        empty.setVisible(not items)
+        lib.setVisible(bool(items) or True)
+        for g in items:
+            it = QListWidgetItem(g["name"])
+            if g.get("cover"):
+                it.setIcon(QIcon(g["cover"]))
+            else:
+                it.setIcon(QIcon.fromTheme("application-x-ios-app"))
+            it.setData(256, g["path"])
+            it.setToolTip(g["path"])
+            lib.addItem(it)
+
+    def current_id():
         it = lst.currentItem()
-        if it: subprocess.Popen([sys.executable, os.path.abspath(__file__), it.data(256)])
+        return it.data(256) if it else None
+
+    def on_sel():
+        it = lst.currentItem()
+        about.setText(it.data(257) if it else "")
+        apple = current_id() in ("ios", "macos", "inferno")
+        opts.setVisible(current_id() == "ios")
+        lib.setVisible(current_id() == "ios")
+        empty.setVisible(current_id() == "ios" and lib.count() == 0)
+        if current_id() == "ios":
+            fill_lib()
+
+    def start():
+        lid = current_id()
+        if not lid:
+            return
+        store_prefs()
+        if lid == "ios" and lib.currentItem():
+            subprocess.Popen([sys.executable, os.path.abspath(__file__), "open", lib.currentItem().data(256)])
+            return
+        subprocess.Popen([sys.executable, os.path.abspath(__file__), lid])
+
     def pick():
-        p, _ = QFileDialog.getOpenFileName(w, "Файл программы", HOME, FILTER)
-        if p: subprocess.Popen([sys.executable, os.path.abspath(__file__), "open", p])
-    for t, f in (("Запустить", start), ("Открыть файл…", pick), ("Обновить список", fill)):
-        b = QPushButton(t); b.clicked.connect(f); h.addWidget(b)
+        store_prefs()
+        start_dir = os.path.join(HOME, "Игры", "iOS") if current_id() == "ios" else HOME
+        pth, _ = QFileDialog.getOpenFileName(w, "Файл программы", start_dir if os.path.isdir(start_dir) else HOME, FILTER)
+        if pth:
+            if pth.lower().endswith(".ipa"):
+                apps = os.path.join(userdir("touchhle"), "touchHLE_apps")
+                os.makedirs(apps, exist_ok=True)
+                dst = os.path.join(apps, os.path.basename(pth))
+                if os.path.abspath(pth) != os.path.abspath(dst):
+                    shutil.copy2(pth, dst)
+                fill_lib()
+            subprocess.Popen([sys.executable, os.path.abspath(__file__), "open", pth])
+
+    def add_lib():
+        pth, _ = QFileDialog.getOpenFileName(w, "Добавить игру iPhone", HOME, "Игры iPhone (*.ipa);;Все файлы (*)")
+        if not pth:
+            return
+        apps = os.path.join(userdir("touchhle"), "touchHLE_apps")
+        os.makedirs(apps, exist_ok=True)
+        dst = os.path.join(apps, os.path.basename(pth))
+        if os.path.abspath(pth) != os.path.abspath(dst):
+            shutil.copy2(pth, dst)
+        fill_lib()
+
+    lst.currentItemChanged.connect(lambda *_: on_sel())
+    lib.itemDoubleClicked.connect(lambda _it: start())
+    fill()
+    h = QHBoxLayout()
+    v.addLayout(h)
+    for text, fn, ghost in (
+        ("Запустить", start, False),
+        ("Открыть файл…", pick, True),
+        ("Добавить в библиотеку…", add_lib, True),
+        ("Обновить список", lambda: (fill(), fill_lib() if current_id() == "ios" else None), True),
+    ):
+        b = QPushButton(text)
+        if ghost:
+            b.setObjectName("Ghost")
+        b.clicked.connect(fn)
+        h.addWidget(b)
     w.show()
     return app.exec()
+
 
 def main(argv):
     if len(argv) < 2:
         return window()
     cmd = argv[1]
+    if cmd == "apple":
+        return window(focus="ios")
     if cmd == "open" and len(argv) > 2:
         return open_file(argv[2])
     if cmd == "status":
@@ -540,7 +935,7 @@ def main(argv):
         return RUN[cmd](argv[2] if len(argv) > 2 else None)
     if os.path.exists(cmd):
         return open_file(cmd)
-    print("matryoshka-compat [open ФАЙЛ | status | info ФАЙЛ | macos | ios | inferno | j2me | symbian | wm | wp]")
+    print("matryoshka-compat [open ФАЙЛ | status | info ФАЙЛ | apple | macos | ios | inferno | j2me | symbian | wm | wp]")
     return 2
 
 if __name__ == "__main__":

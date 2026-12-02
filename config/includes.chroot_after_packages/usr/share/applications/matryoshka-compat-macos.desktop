@@ -1,8 +1,9 @@
 [Desktop Entry]
 Type=Application
 Name=Программы macOS (Darling)
-Comment=Командная строка и простые программы macOS
+Comment=Командная строка, окна Cocoa и OpenGL-программы macOS. Файлы .app и .dmg открываются двойным щелчком.
 Exec=matryoshka-compat macos
-Icon=utilities-terminal
+Icon=application-x-apple-app-bundle
 Categories=X-Matryoshka;Emulator;Game;
 NoDisplay=false
+MimeType=application/x-apple-app-bundle;application/x-apple-diskimage;application/x-xar;

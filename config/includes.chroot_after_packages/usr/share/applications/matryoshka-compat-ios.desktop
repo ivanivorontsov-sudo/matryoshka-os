@@ -1,8 +1,9 @@
 [Desktop Entry]
 Type=Application
 Name=Старые игры iPhone (touchHLE)
-Comment=32-битные игры iPhone OS 2–4.0
-Exec=matryoshka-compat ios
-Icon=phone
+Comment=32-битные игры iPhone OS 2–4.0, библиотека с обложками, полноэкранный режим и масштаб
+Exec=matryoshka-compat apple
+Icon=application-x-ios-app
 Categories=X-Matryoshka;Emulator;Game;
 NoDisplay=false
+MimeType=application/x-ios-app;

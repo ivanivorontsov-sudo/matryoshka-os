@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Service
-MimeType=inode/directory;application/x-ios-app;application/x-apple-diskimage;application/java-archive;text/vnd.sun.j2me.app-descriptor;application/vnd.symbian.install;x-epoc/x-sisx-app;application/vnd.ms-cab-compressed;application/x-ms-dos-executable;application/x-msdownload;
+MimeType=inode/directory;application/x-ios-app;application/x-apple-app-bundle;application/x-apple-diskimage;application/java-archive;text/vnd.sun.j2me.app-descriptor;application/vnd.symbian.install;x-epoc/x-sisx-app;application/vnd.ms-cab-compressed;application/x-ms-dos-executable;application/x-msdownload;
 Actions=compatopen;
 X-KDE-Priority=TopLevel
 

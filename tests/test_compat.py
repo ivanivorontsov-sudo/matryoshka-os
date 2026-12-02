@@ -169,8 +169,11 @@ class Integration(unittest.TestCase):
         x = open(os.path.join(INC, "usr", "share", "mime", "packages", "matryoshka-compat.xml"), encoding="utf-8").read()
         self.assertIn('glob pattern="*.ipa"', x)
         self.assertIn('glob pattern="*.xap"', x)
+        self.assertIn("application/x-apple-app-bundle", x)
+        self.assertIn('glob pattern="*.app"', x)
         apps = open(os.path.join(INC, "etc", "xdg", "mimeapps.list"), encoding="utf-8").read()
         self.assertIn("application/x-ios-app=matryoshka-compat.desktop", apps)
+        self.assertIn("application/x-apple-app-bundle=matryoshka-compat.desktop", apps)
 
     def test_service_enabled_by_hook(self):
         h = open(os.path.join(ROOT, "config", "hooks", "live", "0600-matryoshka.hook.chroot"), encoding="utf-8").read()
@@ -196,6 +199,33 @@ class Integration(unittest.TestCase):
         self.assertIn("run_amiga", src)
         self.assertIn("run_atari_st", src)
         self.assertIn("run_c64", src)
+
+    def test_ios_launch_options(self):
+        args = compat.ios_extra_args({"fullscreen": True, "scale": 2})
+        self.assertIn("--gles1=gles1_on_gl2", args)
+        self.assertIn("--fullscreen", args)
+        self.assertIn("--scale-hack=2", args)
+        self.assertNotIn("--fullscreen", compat.ios_extra_args({"fullscreen": False, "scale": 1}))
+
+    def test_opengl_overlay_staged(self):
+        setup = open(os.path.join(LIB, "compat-setup.sh"), encoding="utf-8").read()
+        self.assertIn("darling-opengl", setup)
+        self.assertIn("apply_opengl", setup)
+        self.assertTrue(os.path.exists(os.path.join(ROOT, "packaging", "compat", "darling-opengl", "OpenGL")))
+        self.assertTrue(os.path.exists(os.path.join(ROOT, "packaging", "compat", "patches", "darling-opengl-x11-present.patch")))
+        stage = open(os.path.join(ROOT, "packaging", "compat", "stage.sh"), encoding="utf-8").read()
+        self.assertIn("darling-opengl", stage)
+
+    def test_apple_launcher_desktop(self):
+        d = os.path.join(INC, "usr", "share", "applications", "matryoshka-apple.desktop")
+        self.assertTrue(os.path.exists(d))
+        t = open(d, encoding="utf-8").read()
+        self.assertIn("matryoshka-compat apple", t)
+        self.assertIn("Яблочные программы", t)
+        src = open(os.path.join(LIB, "compat.py"), encoding="utf-8").read()
+        self.assertIn("def window(focus=None):", src)
+        self.assertIn("list_ios_library", src)
+        self.assertIn("ios_extra_args", src)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Яблочные программы
+GenericName=Программы macOS и старые игры iPhone
+Comment=Единое окно запуска программ macOS и старых игр iPhone: библиотека с обложками, полноэкранный режим, масштаб, .app и .dmg двойным щелчком
+Exec=matryoshka-compat apple
+Icon=matryoshka-apple
+Categories=X-Matryoshka;Emulator;Game;System;
+Keywords=macOS;iOS;iPhone;ipa;dmg;app;Darling;touchHLE;

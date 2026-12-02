@@ -1,0 +1,188 @@
+--- a/src/frameworks/OpenGL/OpenGL.c	2026-12-02 16:41:34.531433721 +1000
++++ b/src/frameworks/OpenGL/OpenGL.c	2026-12-02 16:41:34.531433721 +1000
+@@ -1,5 +1,9 @@
+ #include <stdlib.h>
+ #include <stdio.h>  // for fprintf(stderr, "unimplemented")
++#include <string.h>
++#include <stdint.h>
++#include <X11/Xlib.h>
++#include <X11/Xutil.h>
+ 
+ #include <pthread.h>
+ 
+@@ -23,6 +27,7 @@
+ #define __APPLE__
+ 
+ static EGLDisplay display;
++static void *g_x11_display;
+ 
+ static EGLConfig config;
+ static int num_config;
+@@ -44,11 +49,17 @@
+ static CFMutableDictionaryRef g_displays;
+ static pthread_mutex_t g_displaysMutex = PTHREAD_MUTEX_INITIALIZER;
+ 
++struct _CGLWindow {
++    EGLSurface egl_surface;
++    void *native_window;
++};
++
+ struct _CGLContextObj {
+     GLuint retain_count;
+     pthread_mutex_t lock;
+     EGLContext egl_context;
+     EGLSurface egl_surface;
++    void *native_window;
+     // EGL has no function for getting the current swap interval,
+     // so we need to save the last set value. The default is 1.
+     int swap_interval;
+@@ -92,7 +103,7 @@
+ }
+ 
+ CGLError CGLRegisterNativeDisplay(void *native_display) {
+-
++    g_x11_display = native_display;
+     display = eglGetDisplay(native_display);
+ 
+     if (display == EGL_NO_DISPLAY) {
+@@ -159,27 +170,57 @@
+ }
+ 
+ CGLWindowRef CGLGetWindow(void *native_window) {
+-
+     EGLNativeWindowType window = (EGLNativeWindowType) native_window;
+-    EGLSurface surface = eglCreateWindowSurface(display, config, window, NULL);
+-
+-    if (surface == EGL_NO_SURFACE) {
++    EGLSurface surface = EGL_NO_SURFACE;
++    if (display && config)
++        surface = eglCreateWindowSurface(display, config, window, NULL);
++    struct _CGLWindow *win = calloc(1, sizeof(*win));
++    if (!win)
+         return NULL;
+-    }
+-
+-    return (CGLWindowRef) surface;
++    win->egl_surface = surface;
++    win->native_window = native_window;
++    return (CGLWindowRef) win;
+ }
+ 
+ CGL_EXPORT void CGLDestroyWindow(CGLWindowRef window) {
+-    eglDestroySurface(display, (EGLSurface) window);
++    struct _CGLWindow *win = (struct _CGLWindow *) window;
++    if (!win)
++        return;
++    if (win->egl_surface && win->egl_surface != EGL_NO_SURFACE)
++        eglDestroySurface(display, win->egl_surface);
++    free(win);
+ }
+ 
+ CGL_EXPORT CGLError CGLContextMakeCurrentAndAttachToWindow(CGLContextObj context, CGLWindowRef window) {
+     if (!context)
+         return kCGLBadContext;
+-    context->egl_surface = (EGLSurface) window;
++    struct _CGLWindow *win = (struct _CGLWindow *) window;
++    context->egl_surface = win ? win->egl_surface : NULL;
++    context->native_window = win ? win->native_window : NULL;
++    if ((!context->egl_surface || context->egl_surface == EGL_NO_SURFACE) && display && config) {
++        EGLint pb[] = { EGL_WIDTH, 1280, EGL_HEIGHT, 800, EGL_NONE };
++        context->egl_surface = eglCreatePbufferSurface(display, config, pb);
++    }
+     return CGLSetCurrentContext(context);
+ }
++
++static pthread_key_t current_context_key;
++
++static void make_key() {
++    pthread_key_create(&current_context_key, NULL);
++}
++
++static pthread_key_t get_current_context_key() {
++    static pthread_once_t key_once = PTHREAD_ONCE_INIT;
++    pthread_once(&key_once, make_key);
++    return current_context_key;
++}
++
++CGLContextObj CGLGetCurrentContext(void) {
++    pthread_key_t key = get_current_context_key();
++    return pthread_getspecific(key);
++}
++
+ CGLError CGLSetCurrentContext(CGLContextObj context) {
+     pthread_key_t key = get_current_context_key();
+     pthread_setspecific(key, context);
+@@ -290,6 +331,7 @@
+     pthread_mutex_init(&(context->lock), NULL);
+     context->egl_context = egl_context;
+     context->egl_surface = NULL;
++    context->native_window = NULL;
+     context->swap_interval = 1;
+ 
+     *resultp = context;
+@@ -352,8 +394,54 @@
+     return kCGLNoError;
+ }
+ 
++static void cgl_present_x11(CGLContextObj context) {
++    Display *dpy = g_x11_display;
++    Window win;
++    XWindowAttributes wa;
++    int width, height, y;
++    unsigned char *pixels, *row, *tmp;
++    XImage *img;
++    GC gc;
++    if (!dpy || !context || !context->native_window)
++        return;
++    win = (Window)(uintptr_t) context->native_window;
++    if (!XGetWindowAttributes(dpy, win, &wa) || wa.width <= 0 || wa.height <= 0)
++        return;
++    width = wa.width;
++    height = wa.height;
++    pixels = malloc((size_t) width * (size_t) height * 4);
++    if (!pixels)
++        return;
++    glPixelStorei(GL_PACK_ALIGNMENT, 1);
++    glReadPixels(0, 0, width, height, GL_BGRA, GL_UNSIGNED_BYTE, pixels);
++    tmp = malloc((size_t) width * 4);
++    if (tmp) {
++        for (y = 0; y < height / 2; y++) {
++            row = pixels + (size_t) y * width * 4;
++            unsigned char *src = pixels + (size_t) (height - 1 - y) * width * 4;
++            memcpy(tmp, row, (size_t) width * 4);
++            memcpy(row, src, (size_t) width * 4);
++            memcpy(src, tmp, (size_t) width * 4);
++        }
++        free(tmp);
++    }
++    img = XCreateImage(dpy, wa.visual, wa.depth, ZPixmap, 0, NULL, width, height, 32, 0);
++    if (img) {
++        img->data = (char *) pixels;
++        gc = XCreateGC(dpy, win, 0, NULL);
++        XPutImage(dpy, win, gc, img, 0, 0, 0, 0, width, height);
++        XFreeGC(dpy, gc);
++        XFlush(dpy);
++        img->data = NULL;
++        XDestroyImage(img);
++    }
++    free(pixels);
++}
++
+ CGLError CGLFlushDrawable(CGLContextObj context) {
+-    eglSwapBuffers(display,context->egl_surface);
++    if (!context)
++        return kCGLBadContext;
++    cgl_present_x11(context);
+     return kCGLNoError;
+ }
+ 
+--- a/src/frameworks/OpenGL/CMakeLists.txt	2026-12-02 16:41:34.531433721 +1000
++++ b/src/frameworks/OpenGL/CMakeLists.txt	2026-12-02 16:41:34.531433721 +1000
+@@ -32,6 +32,7 @@
+         GL
+         GLU
+         EGL
++        X11
+         CoreFoundation
+         CoreGraphics
+ )

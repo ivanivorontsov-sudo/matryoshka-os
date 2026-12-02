@@ -18,3 +18,4 @@
 Дополнительно в этом выпуске Матрёшка подключает пакеты Debian, если они установлены: FS-UAE (Amiga, GPL-2.0), Hatari (Atari ST, GPL-2.0), VICE (Commodore 64, GPL-2.0). Windows (Wine), DOS (DOSBox-X), Android (Waydroid) и игровые приставки (окно «Эмуляторы консолей») уже были в системе раньше.
 
 Патч окна Cocoa для Darling (вывод через XPutImage вместо сломанного пути OpenGL/EGL) лежит в `packaging/compat/patches/darling-x11-software-blit.patch`. Готовый файл подсистемы X11 ставится службой установки поверх пакетов Darling.
+Патч вывода OpenGL для Darling (`CGLFlushDrawable` читает кадр и показывает его через XPutImage) лежит в `packaging/compat/patches/darling-opengl-x11-present.patch`. Готовый файл OpenGL.framework ставится службой установки поверх пакетов Darling.

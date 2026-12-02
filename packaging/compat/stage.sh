@@ -32,4 +32,5 @@ while read -r n u s; do
 done < "$D/sources.txt"
 cp "$D/LICENSES.md" "$T/LICENSES.md"
 if [ -f "$D/darling-x11/X11" ]; then mkdir -p "$T/darling-x11"; cp "$D/darling-x11/X11" "$T/darling-x11/X11"; chmod 755 "$T/darling-x11/X11"; fi
+if [ -f "$D/darling-opengl/OpenGL" ]; then mkdir -p "$T/darling-opengl"; cp "$D/darling-opengl/OpenGL" "$T/darling-opengl/OpenGL"; chmod 755 "$T/darling-opengl/OpenGL"; fi
 chmod -R a+rX "$T"
