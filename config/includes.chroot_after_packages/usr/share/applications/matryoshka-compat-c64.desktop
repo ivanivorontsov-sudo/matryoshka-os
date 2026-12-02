@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Программы Commodore 64 (VICE)
+Comment=Программы Commodore 64 (VICE)
+Exec=matryoshka-compat c64
+Icon=applications-games
+Categories=X-Matryoshka;Emulator;Game;
+NoDisplay=false

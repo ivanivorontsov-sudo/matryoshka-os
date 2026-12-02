@@ -1,0 +1,120 @@
+--- a/src/external/cocotron/AppKit/X11.backend/X11Window.m	2026-12-02 16:23:28.628134679 +1000
++++ b/src/external/cocotron/AppKit/X11.backend/X11Window.m	2026-12-02 16:23:28.628134679 +1000
+@@ -38,8 +38,57 @@
+ #import "X11Window.h"
+ #import <X11/Xatom.h>
+ #import <X11/Xutil.h>
++#import <stdlib.h>
++#import <string.h>
+ 
+ 
++static void blit_surface_to_window(Display *dpy, Window win, Visual *vis, int depth, O2Surface *surface) {
++    size_t width = O2ImageGetWidth(surface);
++    size_t height = O2ImageGetHeight(surface);
++    size_t stride = O2SurfaceGetBytesPerRow(surface);
++    unsigned char *src = [surface pixelBytes];
++    size_t y, x;
++    if (!src || width == 0 || height == 0)
++        return;
++    XImage *img = XCreateImage(dpy, vis, depth, ZPixmap, 0, NULL, width, height, 32, 0);
++    if (!img)
++        return;
++    size_t dsts = img->bytes_per_line;
++    char *buf = calloc(1, dsts * height);
++    if (!buf) {
++        XDestroyImage(img);
++        return;
++    }
++    img->data = buf;
++    if (img->bits_per_pixel == 32) {
++        for (y = 0; y < height; y++) {
++            size_t n = width * 4;
++            if (n > dsts)
++                n = dsts;
++            memcpy(buf + y * dsts, src + y * stride, n);
++        }
++    } else if (img->bits_per_pixel == 24) {
++        for (y = 0; y < height; y++) {
++            unsigned char *srow = src + y * stride;
++            unsigned char *drow = (unsigned char *) buf + y * dsts;
++            for (x = 0; x < width; x++) {
++                drow[0] = srow[0];
++                drow[1] = srow[1];
++                drow[2] = srow[2];
++                srow += 4;
++                drow += 3;
++            }
++        }
++    }
++    GC gc = XCreateGC(dpy, win, 0, NULL);
++    XPutImage(dpy, win, gc, img, 0, 0, 0, 0, (unsigned) width, (unsigned) height);
++    XFreeGC(dpy, gc);
++    XFlush(dpy);
++    img->data = NULL;
++    XDestroyImage(img);
++    free(buf);
++}
++
+ @implementation X11Window
+ 
+ + (Visual *) visual {
+@@ -163,23 +212,29 @@
+     BOOL isPanel = [delegate isKindOfClass: [NSPanel class]];
+     if (isPanel && _styleMask & NSDocModalWindowMask)
+         _styleMask = NSBorderlessWindowMask;
+-    // TODO: get rid of these glX calls
+-    GLint att[] = {GLX_RGBA,
+-                   GLX_DOUBLEBUFFER,
+-                   GLX_RED_SIZE,
+-                   4,
+-                   GLX_GREEN_SIZE,
+-                   4,
+-                   GLX_BLUE_SIZE,
+-                   4,
+-                   GLX_DEPTH_SIZE,
+-                   4,
+-                   None};
+-
+     int screen = DefaultScreen(_display);
+-
+-    if ((_visualInfo = glXChooseVisual(_display, screen, att)) == NULL) {
+-        NSLog(@"glXChooseVisual failed at %s %d", __FILE__, __LINE__);
++    XVisualInfo vreq;
++    memset(&vreq, 0, sizeof(vreq));
++    vreq.screen = screen;
++    vreq.class = TrueColor;
++    vreq.depth = DefaultDepth(_display, screen);
++    int nvi = 0;
++    _visualInfo = XGetVisualInfo(_display, VisualScreenMask | VisualClassMask | VisualDepthMask, &vreq, &nvi);
++    if (_visualInfo == NULL) {
++        GLint att[] = {GLX_RGBA,
++                       GLX_DOUBLEBUFFER,
++                       GLX_RED_SIZE,
++                       4,
++                       GLX_GREEN_SIZE,
++                       4,
++                       GLX_BLUE_SIZE,
++                       4,
++                       GLX_DEPTH_SIZE,
++                       4,
++                       None};
++        if ((_visualInfo = glXChooseVisual(_display, screen, att)) == NULL) {
++            NSLog(@"glXChooseVisual failed at %s %d", __FILE__, __LINE__);
++        }
+     }
+ 
+     Colormap cmap =
+@@ -641,7 +696,12 @@
+     if (_context == nil)
+         return;
+     O2ContextFlush(_context);
+-    [self openGLFlushBuffer];
++    O2Surface *surface = [_context surface];
++    if (surface == nil)
++        return;
++    Visual *vis = (_visualInfo != NULL) ? _visualInfo->visual : DefaultVisual(_display, DefaultScreen(_display));
++    int depth = (_visualInfo != NULL) ? _visualInfo->depth : DefaultDepth(_display, DefaultScreen(_display));
++    blit_surface_to_window(_display, _window, vis, depth, surface);
+ }
+ 
+ - (void) setLastKnownCursorPosition: (CGPoint) point {
