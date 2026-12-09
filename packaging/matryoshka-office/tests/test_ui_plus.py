@@ -74,7 +74,7 @@ class HangTests(unittest.TestCase):
         started = threading.Event()
         release = threading.Event()
 
-        def fake(messages, prov, timeout=45, cancel=None):
+        def fake(messages, prov, timeout=45, cancel=None, **_kw):
             started.set()
             end = time.time() + 8
             while time.time() < end:

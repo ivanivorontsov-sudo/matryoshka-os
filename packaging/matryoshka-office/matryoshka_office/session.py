@@ -90,30 +90,39 @@ class Session:
                            "say": data.get("say") or "", "asked": len(actions) + len(data.get("skipped") or [])}
         return data.get("say") or "", results
 
-    def messages(self, prompt):
+    def messages(self, prompt, budget=None):
+        budget = budget or ai.PROMPT_BUDGET
+        catalog = tools.catalog(getattr(self.doc, "kind", None))
+        doc = json.dumps(self.doc.structure(), ensure_ascii=False, default=str, separators=(",", ":"))
+        room = max(1500, budget - len(SYSTEM) - len(catalog) - len(prompt) - 200)
+        if len(doc) > room:
+            doc = doc[:room] + " …(документ длиннее, показано начало)"
         return [
-            {"role": "system", "content": SYSTEM % (json.dumps(self.doc.structure(), ensure_ascii=False, default=str)[:12000], tools.catalog(getattr(self.doc, "kind", None)))},
+            {"role": "system", "content": SYSTEM % (doc, catalog)},
             {"role": "user", "content": prompt},
         ]
 
     def complete(self, prompt, prov=None, cancel=None, timeout=45, settings=None, on_switch=None):
         settings = settings or ai.load_settings()
         prov = prov or ai.provider(settings)
-        messages = self.messages(prompt)
+        messages = self.messages(prompt, ai.budget_for(prov, settings))
+        base = list(messages)
         reply = None
         self.answered_by = prov
         for _ in range(2):
             if cancel is not None and cancel.is_set():
                 raise ai.Cancelled("запрос отменён")
-            reply, used = ai.chat_any(messages, prov, settings=settings, timeout=timeout, cancel=cancel, on_switch=on_switch)
+            reply, used = ai.chat_any(messages, prov, settings=settings, timeout=timeout, cancel=cancel, on_switch=on_switch, json_mode=True)
             self.answered_by = used
             prov = used
             try:
                 ai.parse_reply(reply, kind=getattr(self.doc, "kind", None), strict=True)
                 return reply
             except Exception as exc:
-                messages.append({"role": "assistant", "content": reply})
-                messages.append({"role": "user", "content": "Ошибка формата: %s. Ответь строго одним JSON-объектом с полями say и actions." % exc})
+                messages = base + [
+                    {"role": "assistant", "content": (reply or "")[:1500]},
+                    {"role": "user", "content": "Ошибка формата: %s. Ответь строго одним JSON-объектом с полями say и actions." % str(exc)[:200]},
+                ]
         return reply
 
     def ask(self, prompt, prov=None, confirm=None, cancel=None, timeout=45):

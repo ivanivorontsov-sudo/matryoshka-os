@@ -29,7 +29,7 @@ class Network(unittest.TestCase):
     def test_fallback_switches_provider(self):
         calls = []
 
-        def fake(messages, prov, timeout=45, cancel=None):
+        def fake(messages, prov, timeout=45, cancel=None, **_kw):
             calls.append(prov["id"])
             if prov["id"] == "pollinations":
                 err = RuntimeError("HTTP 429: quota")
@@ -50,7 +50,7 @@ class Network(unittest.TestCase):
         self.assertEqual(switched[0]["id"], "llm7")
 
     def test_all_fail_gives_reasons(self):
-        def fake(messages, prov, timeout=45, cancel=None):
+        def fake(messages, prov, timeout=45, cancel=None, **_kw):
             err = RuntimeError("не удалось получить ответ модели")
             err.cause = urllib.error.URLError(ssl.SSLCertVerificationError("certificate verify failed: unable to get local issuer certificate"))
             raise err
@@ -95,7 +95,7 @@ class Network(unittest.TestCase):
 
     def test_check_report(self):
         old_chat, old_probe = ai.chat, ai.probe
-        ai.chat, ai.probe = (lambda m, p, timeout=20, cancel=None: "готов"), (lambda prov, timeout=3: None)
+        ai.chat, ai.probe = (lambda m, p, timeout=20, cancel=None, **_kw: "готов"), (lambda prov, timeout=3: None)
         try:
             rows = ai.check(ai.load_settings())
         finally:
@@ -255,7 +255,7 @@ class Shell(unittest.TestCase):
     def test_check_button_runs_in_thread(self):
         from PyQt6.QtWidgets import QApplication
         old_chat, old_probe = ai.chat, ai.probe
-        ai.chat, ai.probe = (lambda m, p, timeout=20, cancel=None: "готов"), (lambda prov, timeout=3: None)
+        ai.chat, ai.probe = (lambda m, p, timeout=20, cancel=None, **_kw: "готов"), (lambda prov, timeout=3: None)
         try:
             win = self._win(new("letter"))
             win.dock.check()

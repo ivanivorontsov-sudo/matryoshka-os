@@ -22,7 +22,7 @@ PROVIDERS = [
     {"id": "openai", "name": "OpenAI", "type": "openai", "base": "https://api.openai.com/v1", "model": "gpt-4o-mini", "key": ""},
     {"id": "openrouter", "name": "OpenRouter", "type": "openai", "base": "https://openrouter.ai/api/v1", "model": "qwen/qwen-2.5-coder-32b-instruct", "key": ""},
     {"id": "llm7", "name": "LLM7 (бесплатно, без регистрации)", "type": "openai", "base": "https://api.llm7.io/v1", "model": "default", "key": "unused", "keyless": True, "max_tokens": 4000},
-    {"id": "pollinations", "name": "Pollinations (бесплатно, без ключа)", "type": "openai", "base": "https://text.pollinations.ai/openai", "model": "openai", "key": "", "keyless": True},
+    {"id": "pollinations", "name": "Pollinations (бесплатно, без ключа)", "type": "openai", "base": "https://text.pollinations.ai/openai", "model": "openai-fast", "key": "", "keyless": True, "max_prompt": 15000},
     {"id": "gigachat", "name": "GigaChat API (ключ авторизации)", "type": "gigachat", "base": "", "model": "GigaChat", "key": "", "scope": "GIGACHAT_API_PERS"},
 ]
 
@@ -40,6 +40,7 @@ SITES = [
 CONF = os.path.join(os.path.expanduser("~"), ".config", "matryoshka", "office-ai.json")
 USER_AGENT = "MatryoshkaOffice/1.3 (+https://github.com/ivanivorontsov-sudo/matryoshka-os)"
 FREE_CHAIN = ("pollinations", "llm7")
+PROMPT_BUDGET = 15000
 _CTX = {}
 _GIGA = {}
 _POL_LAST = 0
@@ -201,9 +202,19 @@ def explain(exc, prov=None):
         return "«%s»: сервер недоступен из этой сети." % name
     if code in (401, 403):
         return "«%s» отказала в доступе (HTTP %s). Проверьте ключ API или выберите бесплатного провайдера. %s" % (name, code, text[:200])
+    if code == 413:
+        return ("«%s»: запрос слишком длинный для бесплатного режима (HTTP 413). Бесплатный Pollinations принимает "
+                "до 16 000 знаков вместе с документом. Выделите часть текста или укажите свой ключ." % name)
+    if code == 422:
+        return "«%s»: ответ не поместился в бесплатный предел длины и был отброшен (HTTP 422). Попросите короче или по частям." % name
     if code == 402 or code == 429:
         wait = ""
-        if "3600" in text or "retry_after" in low:
+        after = getattr(exc, "retry_after", None)
+        if after and after > 120:
+            wait = " Сервис просит подождать примерно %d мин." % max(1, round(after / 60))
+        elif after:
+            wait = " Сервис просит подождать %d с." % after
+        elif "3600" in text or "retry_after" in low:
             wait = " Сервис просит подождать до часа."
         return "«%s»: исчерпан бесплатный предел запросов (HTTP %s).%s Переключаюсь на другого бесплатного провайдера или укажите свой ключ." % (name, code, wait)
     if code and int(code) >= 500:
@@ -213,6 +224,27 @@ def explain(exc, prov=None):
     if isinstance(exc, (ValueError, KeyError)) and "json" in low or "expecting value" in low:
         return "«%s» прислала ответ не в формате API (возможно, сервис изменил API)." % name
     return "«%s»: %s" % (name, text[:300] or type(exc).__name__)
+
+
+def budget_for(prov, settings=None):
+    """Сколько знаков можно отправить: у бесплатного Pollinations запрос ограничен 16 000 знаков."""
+    limits = []
+    for item in chain(settings, prov):
+        if item.get("max_prompt"):
+            limits.append(item["max_prompt"])
+        elif "pollinations" in (item.get("base") or "") or item.get("id") in FREE_CHAIN:
+            limits.append(PROMPT_BUDGET)
+        else:
+            limits.append(60000)
+    return max(4000, min(limits))
+
+
+def _retry_after(exc):
+    try:
+        value = int(float((exc.headers or {}).get("Retry-After") or 0))
+    except (TypeError, ValueError, AttributeError):
+        return None
+    return value if value > 0 else None
 
 
 class AiError(RuntimeError):
@@ -237,7 +269,7 @@ def chain(settings, prov, everyone=False):
     return out
 
 
-def chat_any(messages, prov, settings=None, timeout=45, cancel=None, on_switch=None):
+def chat_any(messages, prov, settings=None, timeout=45, cancel=None, on_switch=None, json_mode=False):
     attempts = []
     for item in chain(settings, prov):
         if _cancelled(cancel):
@@ -249,7 +281,7 @@ def chat_any(messages, prov, settings=None, timeout=45, cancel=None, on_switch=N
         if attempts and on_switch is not None:
             on_switch(item)
         try:
-            return chat(messages, item, timeout=timeout, cancel=cancel), item
+            return chat(messages, item, timeout=timeout, cancel=cancel, json_mode=json_mode), item
         except Cancelled:
             raise
         except Exception as exc:
@@ -343,7 +375,7 @@ def provider(settings=None, prov_id=None):
     return settings["providers"][0]
 
 
-def chat(messages, prov, timeout=45, cancel=None):
+def chat(messages, prov, timeout=45, cancel=None, json_mode=False):
     """Один ответ целиком. Повторяет Pollinations при бесплатном пределе, как ИванКод."""
     global _POL_LAST
     if _cancelled(cancel):
@@ -363,6 +395,8 @@ def chat(messages, prov, timeout=45, cancel=None):
         body["max_tokens"] = prov["max_tokens"]
     if "pollinations" in (prov.get("base") or ""):
         body["reasoning_effort"] = "low"
+    if json_mode and prov.get("id") in FREE_CHAIN:
+        body["response_format"] = {"type": "json_object"}
     data = json.dumps(body).encode("utf-8")
     last = None
     for attempt in range(2):
@@ -383,9 +417,11 @@ def chat(messages, prov, timeout=45, cancel=None):
             detail = exc.read().decode("utf-8", "replace")[:500]
             last = RuntimeError("HTTP %s: %s" % (exc.code, detail))
             last.code = exc.code
+            last.retry_after = _retry_after(exc)
             if attempt == 0 and (exc.code == 402 or exc.code == 429) and "pollinations" in (prov.get("base") or ""):
-                _sleep(8, cancel)
-                continue
+                if (last.retry_after or 8) <= 60:
+                    _sleep(last.retry_after or 8, cancel)
+                    continue
             raise last
         except Exception as exc:
             last = RuntimeError("не удалось получить ответ модели: %s" % exc)

@@ -158,6 +158,30 @@ class QuickText(unittest.TestCase):
         self.assertFalse(quickedit.is_edit_request("Сделай таблицу"))
 
 
+class PromptLimits(unittest.TestCase):
+    def test_long_document_fits_free_limit(self):
+        from matryoshka_office import templates
+        sess = templates.make("letter", "report")
+        sess.doc.structure = lambda: {"paragraphs": ["Длинный абзац номер %d. " % i * 5 for i in range(2000)]}
+        prov = ai.provider(ai.load_settings(), "pollinations")
+        msgs = sess.messages("сделай заголовок крупнее", ai.budget_for(prov, ai.load_settings()))
+        self.assertLessEqual(sum(len(m["content"]) for m in msgs), 16000)
+        self.assertIn("документ длиннее", msgs[0]["content"])
+
+    def test_paid_provider_gets_more_room(self):
+        prov = {"id": "own", "name": "свой", "base": "https://example.org/v1", "key": "k"}
+        self.assertGreater(ai.budget_for(prov, {"providers": [], "fallback": True}), 16000)
+
+    def test_explains_413_and_retry_after(self):
+        exc = RuntimeError("HTTP 413: too large")
+        exc.code = 413
+        self.assertIn("16 000", ai.explain(exc, {"name": "Pollinations"}))
+        exc = RuntimeError("HTTP 402: limit")
+        exc.code = 402
+        exc.retry_after = 40
+        self.assertIn("40 с", ai.explain(exc, {"name": "Pollinations"}))
+
+
 class PanelApplies(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -198,7 +222,7 @@ class PanelApplies(unittest.TestCase):
         original = ai.chat
         seen = {}
 
-        def fake(messages, prov, timeout=45, cancel=None):
+        def fake(messages, prov, timeout=45, cancel=None, **_kw):
             seen["m"] = messages
             return "Вот переписанный текст:\n«Коротко и ясно.»"
 
@@ -223,7 +247,7 @@ class PanelApplies(unittest.TestCase):
         orig_refresh = win.refresh
         win.refresh = lambda: refreshed.append(1) or orig_refresh()
         original = ai.chat
-        ai.chat = lambda m, p, timeout=45, cancel=None: GOOD_TEXT + "_超碰\n" + GOOD_TEXT
+        ai.chat = lambda m, p, timeout=45, cancel=None, **_kw: GOOD_TEXT + "_超碰\n" + GOOD_TEXT
         try:
             dock.input.setPlainText("Напиши Привет в первом абзаце")
             dock.send()
@@ -244,7 +268,7 @@ class PanelApplies(unittest.TestCase):
         canvas.caret = (para, "word/document.xml", 2)
         canvas.anchor = None
         original = ai.chat
-        ai.chat = lambda m, p, timeout=45, cancel=None: "Итоги в двух словах."
+        ai.chat = lambda m, p, timeout=45, cancel=None, **_kw: "Итоги в двух словах."
         try:
             win.dock.input.setPlainText("Перепиши этот абзац короче")
             win.dock.send()
@@ -259,7 +283,7 @@ class PanelApplies(unittest.TestCase):
         win = self._window(s)
         dock = win.dock
         original = ai.chat
-        ai.chat = lambda m, p, timeout=45, cancel=None: '{"say": "Сделала", "actions": [{"tool": "teleport", "args": {}}]}'
+        ai.chat = lambda m, p, timeout=45, cancel=None, **_kw: '{"say": "Сделала", "actions": [{"tool": "teleport", "args": {}}]}'
         try:
             dock.input.setPlainText("сделай что-нибудь")
             dock.send()
@@ -269,7 +293,7 @@ class PanelApplies(unittest.TestCase):
         log = dock.log.toPlainText()
         self.assertIn("Действия не применены", log)
         self.assertIn("teleport", log)
-        ai.chat = lambda m, p, timeout=45, cancel=None: "Обычный текст ответа"
+        ai.chat = lambda m, p, timeout=45, cancel=None, **_kw: "Обычный текст ответа"
         try:
             dock.input.setPlainText("расскажи анекдот")
             dock.send()
