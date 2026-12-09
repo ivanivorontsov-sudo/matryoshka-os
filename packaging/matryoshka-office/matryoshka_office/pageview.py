@@ -29,8 +29,8 @@ class Canvas(QWidget):
         self.engine = None
         self.rects = []
         self.cache = {}
-        self.caret = None       # (para, part, offset)
-        self.anchor = None      # начало выделения
+        self.caret = None
+        self.anchor = None
         self.goal_x = None
         self.typing_snapshot = 0.0
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -41,7 +41,6 @@ class Canvas(QWidget):
         self.timer.timeout.connect(self._blink)
         self.timer.start(530)
 
-    # --- вёрстка ----------------------------------------------------------
     @property
     def _session(self):
         sess = getattr(self, "own_session", None)
@@ -102,7 +101,6 @@ class Canvas(QWidget):
         self._geometry()
         self.update()
 
-    # --- рисование ------------------------------------------------------------
     def paintEvent(self, event):
         p = QPainter(self)
         from . import theme as T
@@ -160,7 +158,6 @@ class Canvas(QWidget):
             r = self.rects[k]
             p.fillRect(QRectF(r.left() + x1 * self.zoom, r.top() + line.y * self.zoom, (x2 - x1) * self.zoom, line.h * self.zoom), color)
 
-    # --- курсор и строки ------------------------------------------------------
     def all_lines(self):
         for k, page in enumerate(self.pages):
             for group in (page.header, page.items, page.footer):
@@ -246,7 +243,6 @@ class Canvas(QWidget):
                     return best.para, best.part, self.offset_at(best, x)
         return None
 
-    # --- мышь ----------------------------------------------------------------
     def mousePressEvent(self, event):
         self.setFocus()
         h = self.hit(event.position())
@@ -286,7 +282,6 @@ class Canvas(QWidget):
         self.caret = (para, part, b)
         self.update()
 
-    # --- выделение ------------------------------------------------------------
     def selection(self):
         if self.anchor is None or self.caret is None:
             return None
@@ -352,7 +347,6 @@ class Canvas(QWidget):
             out.append(t[a:b])
         return "\n".join(out)
 
-    # --- правка ----------------------------------------------------------------
     def _begin(self, typing=False):
         now = time.time()
         if not typing or now - self.typing_snapshot > 1.5:

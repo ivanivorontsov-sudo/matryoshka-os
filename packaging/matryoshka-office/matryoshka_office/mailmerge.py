@@ -256,7 +256,7 @@ def merge_files(raw, records, folder, name_field=None):
 
 try:
     from PyQt6.QtWidgets import QDialog as _QDialog
-except Exception:  # pragma: no cover
+except Exception:
     _QDialog = object
 
 

@@ -59,7 +59,7 @@ class Letter:
         from .strict import is_strict, to_transitional
         self.opc = OpcPackage.from_bytes(to_transitional(raw))
         if is_strict(raw):
-            self.opc.raw = raw  # без правок — исходные байты Strict
+            self.opc.raw = raw
         self.trees = {}
         self.dirty_trees = set()
 
@@ -313,7 +313,7 @@ class Letter:
         from . import wtables
         borders = parent.find(ooxml.w(tag))
         if borders is None and tag == "tblBorders":
-            borders = wtables._child(parent, tag, wtables.TBLPR_ORDER)  # порядок схемы: после tblW/jc/tblInd
+            borders = wtables._child(parent, tag, wtables.TBLPR_ORDER)
         elif borders is None:
             borders = etree.SubElement(parent, ooxml.w(tag))
         for edge in ("top", "left", "bottom", "right", "insideH", "insideV"):
@@ -615,13 +615,12 @@ class Letter:
         while node is not None and node is not end:
             nxt = node.getnext()
             if node.tag == ooxml.w("p") and node is not start:
-                # останавливаемся на закладке конца, если она внутри
                 pass
             if node is end:
                 break
             if _has_bookmark(node, "_toc_end"):
                 break
-            if node.tag == ooxml.w("p") and _marked(node, "toc-entry"):  # поле TOC и пункты собираются заново
+            if node.tag == ooxml.w("p") and _marked(node, "toc-entry"):
                 parent.remove(node)
             node = nxt
         anchor = start
@@ -1080,7 +1079,6 @@ class Letter:
                 end = el.getparent()
         return start, end
 
-    # --- формулы, колонтитулы с номерами, шапка таблицы, обтекание, поля слияния ---
     def insert_equation(self, paragraph, source, display=True):
         """Формула OMML из линейной записи (подмножество LaTeX)."""
         from .equations import to_omml
@@ -1390,12 +1388,12 @@ def _instr(p):
     return "".join(el.text or "" for el in p.iter(ooxml.w("instrText")))
 
 
-LEGACY_MARK = "{%s}matryoshka" % ooxml.W  # старые версии писали этот элемент в pPr: Word его не знает
+LEGACY_MARK = "{%s}matryoshka" % ooxml.W
 
 
 def _mark(p, value):
     """Пункты оглавления узнаются по своему полю (TOC / HYPERLINK \\l _h…), отдельная метка не пишется:
-    чужой элемент в пространстве имён w Word считает повреждением файла."""
+    чужой элемент в пространстве имён w редактор считает повреждением файла."""
     return None
 
 

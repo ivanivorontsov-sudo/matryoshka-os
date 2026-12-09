@@ -32,6 +32,13 @@ def collect(window):
                 continue
             seen.add(text)
             items.append((text, group, act))
+    ribbon = getattr(window, "ribbon", None)
+    for text, group, act in getattr(ribbon, "actions", []) or []:
+        clean = text.replace("&", "").strip()
+        if not clean or (clean, group) in seen:
+            continue
+        seen.add((clean, group))
+        items.append((clean, group, act))
     return items
 
 
@@ -43,7 +50,7 @@ class Palette(QDialog):
         self.resize(520, 380)
         box = QVBoxLayout(self)
         self.search = QLineEdit()
-        self.search.setPlaceholderText("Найти команду…")
+        self.search.setPlaceholderText("Найти команду: «таблица», «тема», «перевести»…")
         box.addWidget(self.search)
         self.list = QListWidget()
         box.addWidget(self.list, 1)
@@ -55,10 +62,10 @@ class Palette(QDialog):
 
     def _filter(self, text):
         self.list.clear()
-        needle = (text or "").casefold()
+        words = (text or "").casefold().split()
         for name, group, act in self.items:
             hay = (name + " " + group).casefold()
-            if needle and needle not in hay:
+            if words and not all(w in hay for w in words):
                 continue
             item = QListWidgetItem("%s  ·  %s" % (name, group))
             item.setData(Qt.ItemDataRole.UserRole, act)

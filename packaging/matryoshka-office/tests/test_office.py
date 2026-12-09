@@ -107,7 +107,6 @@ class LetterTests(unittest.TestCase):
         self.assertTrue(info["revisions"]["deletions"])
         self.assertTrue(info["images"])
         self.assertIn("TOC", again.xml("word/document.xml").xpath("string()"))
-        # повторное сохранение без новых правок уже не исходный файл, но макрос на месте
         self.assertEqual(part_bytes(again.save_bytes(), "word/vbaProject.bin"), VBA)
 
     def test_ai_reply_edits_table_font_section_link_and_macro(self):
@@ -247,7 +246,6 @@ class DeckTests(unittest.TestCase):
 class MacroAndExchangeTests(unittest.TestCase):
     def test_vba_translation_runs_on_sheet(self):
         source = 'Sub Fill()\n  Range("A1").Value = "Макрос"\n  Range("B1").Formula = "=A1&\\"!"\\"\n  MsgBox "готово"\nEnd Sub\n'
-        # строка формулы в тесте задаётся проще
         source = 'Sub Fill()\nRange("A1").Value = "Макрос"\nRange("B1").Formula = "=SUM(A1)"\nMsgBox "готово"\nEnd Sub\n'
         script = translate_vba(source)
         book = Book.new()

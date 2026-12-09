@@ -10,13 +10,15 @@ import unittest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from matryoshka_office import ai, theme
+
+ai.CONF = os.path.join(tempfile.mkdtemp(), "office-ai.json")
 from matryoshka_office.__init__ import __version__
 from matryoshka_office.session import new
 
 
 class ThemeTests(unittest.TestCase):
     def test_version(self):
-        self.assertEqual(__version__, "1.2.0")
+        self.assertEqual(__version__, "1.3.0")
 
     def test_contrast_aa(self):
         for name, pal in (("dark", theme.DARK), ("light", theme.LIGHT)):

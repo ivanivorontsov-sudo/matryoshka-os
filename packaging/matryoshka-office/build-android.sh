@@ -30,14 +30,12 @@ SRC="$APP/app/src/main/python/matryoshka_office"
 rm -rf "$APP/app/src/main/python"
 mkdir -p "$SRC"
 cp "$HERE"/matryoshka_office/*.py "$SRC/"
-# odfpy has no wheel on the Chaquopy index; it is pure Python so we vendor it.
 VENV_PIP=${OFFICE_PACK_VENV:-/workspace/office-pack-venv}/bin/pip
 if [ ! -x "$VENV_PIP" ]; then
   VENV_PIP="python3 -m pip"
 fi
 $VENV_PIP install --target "$APP/app/src/main/python" --upgrade --no-deps odfpy
 rm -rf "$APP/app/src/main/python/"*.dist-info "$APP/app/src/main/python/bin"
-# подпись отладочным ключом сборки, не из /home/box/keys
 KS="$APP/app/debug-office.keystore"
 if [ ! -f "$KS" ]; then
   keytool -genkeypair -keystore "$KS" -alias office -storepass android -keypass android \

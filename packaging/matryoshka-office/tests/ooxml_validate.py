@@ -2,7 +2,7 @@
 """Проверка XML-частей по схемам ECMA-376 (transitional), если схемы есть на машине.
 
 Каталог со схемами: переменная MATRYOSHKA_OOXML_XSD (в нём wml.xsd, sml.xsd, pml.xsd…).
-Расширения Microsoft (w14, w15, mc:…) перед проверкой вырезаются: в базовой схеме их нет.
+Расширения разметки (w14, w15, mc:…) перед проверкой вырезаются: в базовой схеме их нет.
 Сравниваем ошибки «до» и «после»: наша правка не должна добавлять новых.
 """
 
@@ -79,7 +79,7 @@ def errors(raw):
 
 
 def _quirk(msg):
-    """Известные расхождения схемы с самим Excel: xml:space="preserve" у <t> Excel пишет сам
+    """Известные расхождения схемы с реальными файлами: xml:space="preserve" у <t> табличный редактор пишет сам
     (sharedStrings, inlineStr), а в ST_Xstring схемы этого атрибута нет."""
     return "XML/1998/namespace}space' is not allowed" in msg
 
@@ -90,8 +90,6 @@ def new_errors(before, after):
     for part, errs in b.items():
         base = a.get(part)
         if base is None:
-            # новая часть (например, копия слайда или диаграммы) — сравниваем с частями того же каталога:
-            # ошибки, унаследованные от оригинала, — не наши
             folder = part.rsplit("/", 1)[0]
             base = set().union(*[v for k, v in a.items() if k.rsplit("/", 1)[0] == folder])
         extra = errs - base

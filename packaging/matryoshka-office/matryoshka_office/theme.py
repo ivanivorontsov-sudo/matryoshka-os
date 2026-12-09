@@ -35,6 +35,20 @@ DARK = {
     "tooltip_fg": "#2A1418",
     "log_tool": "#7A2030",
     "scroll": "#6A3038",
+    "accent": "#FFC94A",
+    "icon": "#FFF8E8",
+    "ribbon_bg": "#3A1820",
+    "ribbon_fg": "#FFF8E8",
+    "group_fg": "#F0C9A8",
+    "hover_soft": "#5A2430",
+    "ctx_fg": "#FFC94A",
+    "card_bg": "#3A1820",
+    "card_border": "#7A4048",
+    "file_bg": "#FFC94A",
+    "file_fg": "#2A0F14",
+    "chip_bg": "#4A1520",
+    "bubble_user": "#5A2430",
+    "bubble_ai": "#3A1820",
 }
 
 LIGHT = {
@@ -64,6 +78,20 @@ LIGHT = {
     "tooltip_fg": "#FFF8E8",
     "log_tool": "#7A2030",
     "scroll": "#A07070",
+    "accent": "#B81D32",
+    "icon": "#3A1F24",
+    "ribbon_bg": "#FFFCF7",
+    "ribbon_fg": "#2A1418",
+    "group_fg": "#5A3038",
+    "hover_soft": "#F3DCD4",
+    "ctx_fg": "#8A1020",
+    "card_bg": "#FFFFFF",
+    "card_border": "#C9B2A8",
+    "file_bg": "#B81D32",
+    "file_fg": "#FFF8E8",
+    "chip_bg": "#F8E8E0",
+    "bubble_user": "#F3DCD4",
+    "bubble_ai": "#FFFFFF",
 }
 
 _CURRENT = dict(DARK)
@@ -118,6 +146,16 @@ def text_pairs(colors=None):
         (c["disabled"], c["bg_bar"]),
         (c["tooltip_fg"], c["tooltip_bg"]),
         (c["log_tool"], c["input_bg"]),
+        (c["ribbon_fg"], c["ribbon_bg"]),
+        (c["group_fg"], c["ribbon_bg"]),
+        (c["ribbon_fg"], c["hover_soft"]),
+        (c["ctx_fg"], c["ribbon_bg"]),
+        (c["fg"], c["card_bg"]),
+        (c["fg_muted"], c["card_bg"]),
+        (c["file_fg"], c["file_bg"]),
+        (c["fg"], c["chip_bg"]),
+        (c["fg"], c["bubble_user"]),
+        (c["fg"], c["bubble_ai"]),
     ]
 
 
@@ -208,6 +246,51 @@ QSplitter::handle {{ background: {border}; }}
 QMessageBox, QInputDialog, QColorDialog, QFileDialog {{ background: {bg}; color: {fg}; }}
 QInputDialog QLabel, QMessageBox QLabel {{ color: {fg}; background: transparent; }}
 QStatusBar::item {{ border: none; }}
+#QuickBar, #RibbonTabs {{ background: {bg_bar}; }}
+#QuickBar QLabel#DocTitle {{ color: {fg}; font-weight: 600; background: transparent; }}
+#QuickBar QToolButton#Quick {{ background: transparent; border: none; border-radius: 6px; padding: 4px; }}
+#QuickBar QToolButton#Quick:hover {{ background: {hover_soft}; color: {ribbon_fg}; }}
+QLineEdit#CommandSearch {{ border-radius: 14px; padding: 5px 12px; }}
+#RibbonTabs QToolButton#RibbonTab, #RibbonTabs QToolButton#CtxTab {{ background: transparent; color: {fg}; border: none;
+  border-bottom: 3px solid transparent; border-radius: 0; padding: 6px 12px 4px 12px; }}
+#RibbonTabs QToolButton#RibbonTab:checked {{ background: {ribbon_bg}; color: {ribbon_fg}; border-bottom: 3px solid {accent}; font-weight: 600; }}
+#RibbonTabs QToolButton#CtxTab {{ color: {ctx_fg}; font-weight: 600; }}
+#RibbonTabs QToolButton#CtxTab:checked {{ background: {ribbon_bg}; color: {ctx_fg}; border-bottom: 3px solid {ctx_fg}; }}
+#RibbonTabs QToolButton:hover {{ background: {hover_soft}; color: {ribbon_fg}; }}
+#RibbonTabs QToolButton#FileButton {{ background: {file_bg}; color: {file_fg}; border: none; border-radius: 6px; padding: 5px 14px; font-weight: 600; margin: 3px 6px 3px 0; }}
+#RibbonTabs QToolButton#FileButton:hover {{ background: {hover}; color: {sel_fg}; }}
+#RibbonPanel, #RibbonPanel QWidget {{ background: {ribbon_bg}; color: {ribbon_fg}; }}
+#RibbonPanel QScrollBar:horizontal {{ height: 8px; background: {ribbon_bg}; }}
+#RibbonPanel QToolButton {{ background: transparent; color: {ribbon_fg}; border: 1px solid transparent; border-radius: 6px; padding: 2px 4px; }}
+#RibbonPanel QToolButton:hover {{ background: {hover_soft}; color: {ribbon_fg}; border-color: {card_border}; }}
+#RibbonPanel QToolButton:checked {{ background: {hover_soft}; border-color: {accent}; }}
+#RibbonPanel QToolButton#Big {{ padding: 3px 4px; }}
+#RibbonPanel QToolButton#Glyph {{ min-width: 24px; min-height: 22px; padding: 0 3px; }}
+#RibbonPanel QToolButton::menu-indicator {{ image: none; width: 0; }}
+#RibbonPanel QLabel#GroupTitle {{ color: {group_fg}; font-size: 8.5pt; background: transparent; }}
+#RibbonPanel QFrame#GroupSep {{ color: {card_border}; background: {card_border}; max-width: 1px; margin: 6px 2px 14px 2px; }}
+#RibbonPanel QComboBox, #RibbonPanel QFontComboBox, #RibbonPanel QLineEdit {{ background: {input_bg}; color: {input_fg}; padding: 2px 4px; }}
+#RibbonPanel QCheckBox {{ color: {ribbon_fg}; background: transparent; }}
+#StatusPanel, #StatusPanel QLabel {{ background: transparent; color: {fg}; }}
+#StatusPanel QToolButton {{ background: transparent; border: none; padding: 0 4px; color: {fg}; }}
+#StatusPanel QToolButton:hover {{ background: {hover_soft}; color: {ribbon_fg}; }}
+#StartScreen, #StartScreen QWidget {{ background: {bg}; color: {fg}; }}
+#StartNav {{ background: {bg_bar}; }}
+#StartNav QToolButton {{ background: transparent; color: {fg}; border: none; border-radius: 0; padding: 10px 18px; text-align: left; }}
+#StartNav QToolButton:hover, #StartNav QToolButton:checked {{ background: {hover_soft}; color: {ribbon_fg}; }}
+#StartScreen QLabel#StartTitle {{ font-size: 20pt; font-weight: 600; color: {fg}; background: transparent; }}
+#StartScreen QLabel#Section {{ font-size: 12pt; font-weight: 600; color: {fg}; background: transparent; }}
+#StartScreen QToolButton#Card {{ background: {card_bg}; color: {fg}; border: 1px solid {card_border}; border-radius: 10px; padding: 8px; }}
+#StartScreen QToolButton#Card:hover {{ border: 2px solid {accent}; background: {card_bg}; color: {fg}; }}
+#StartScreen QTreeWidget {{ background: {card_bg}; color: {fg}; border: 1px solid {card_border}; border-radius: 8px; }}
+#StartScreen QHeaderView::section {{ background: {card_bg}; color: {fg_muted}; border: none; border-bottom: 1px solid {card_border}; }}
+#Assistant QWidget#AssistantBody {{ background: {bg}; }}
+#Assistant QLabel#AssistantTitle {{ font-size: 12pt; font-weight: 600; color: {fg}; background: transparent; }}
+#Assistant QToolButton#Chip {{ background: {chip_bg}; color: {fg}; border: 1px solid {card_border}; border-radius: 13px; padding: 4px 10px; }}
+#Assistant QToolButton#Chip:hover {{ border-color: {accent}; background: {hover_soft}; color: {ribbon_fg}; }}
+#Assistant QTextBrowser#Chat {{ background: {bg}; color: {fg}; border: none; }}
+#Assistant QTextEdit#Prompt {{ border-radius: 10px; padding: 6px; }}
+#Assistant QLabel#Hint {{ color: {fg_muted}; background: transparent; }}
 """.format(**c)
 
 

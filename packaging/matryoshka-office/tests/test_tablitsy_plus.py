@@ -6,15 +6,15 @@ import unittest
 import zipfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import ooxml_validate as V  # noqa: E402
+import ooxml_validate as V
 
-from openpyxl import load_workbook  # noqa: E402
-from openpyxl.cell.rich_text import CellRichText, TextBlock  # noqa: E402
-from openpyxl.cell.text import InlineFont  # noqa: E402
+from openpyxl import load_workbook
+from openpyxl.cell.rich_text import CellRichText, TextBlock
+from openpyxl.cell.text import InlineFont
 
-from matryoshka_office import tools  # noqa: E402
-from matryoshka_office.book import Book  # noqa: E402
-from matryoshka_office.sheetplus import add_prefixes, strip_prefixes  # noqa: E402
+from matryoshka_office import tools
+from matryoshka_office.book import Book
+from matryoshka_office.sheetplus import add_prefixes, strip_prefixes
 
 DATA = [("Регион", "Товар", "Сумма", "Кол-во"), ("Север", "Чай", 100, 2), ("Юг", "Чай", 50, 1),
         ("Север", "Кофе", 300, 3), ("Юг", "Кофе", 200, 4), ("Север", "Чай", 25, 1)]
@@ -201,7 +201,7 @@ class Analysis(unittest.TestCase):
             B.analyze("гадание", ["A1:A2"])
 
 
-class ExcelCompat(unittest.TestCase):
+class FormatCompat(unittest.TestCase):
     def test_prefixes(self):
         self.assertEqual(add_prefixes("=LET(x,2,x*3)"), "=_xlfn.LET(_xlpm.x,2,_xlpm.x*3)")
         self.assertEqual(add_prefixes("=FILTER(A1:A3,A1:A3>1)"), "=_xlfn._xlws.FILTER(A1:A3,A1:A3>1)")

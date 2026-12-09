@@ -54,7 +54,7 @@ def sample_png(path, w_px=360, h_px=240):
 def build(path=None):
     doc = Letter.new()
     doc.set_section(0, margin_mm={"top": 20, "bottom": 20, "left": 25, "right": 15})
-    doc.set_paragraph_text(0, "Матрёшка Офис: вёрстка страниц как в Word")
+    doc.set_paragraph_text(0, "Матрёшка Офис: вёрстка страниц")
     doc.set_style(0, "Title")
 
     def add(text, style=None):

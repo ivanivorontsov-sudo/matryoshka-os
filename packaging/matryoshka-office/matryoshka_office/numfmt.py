@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Иван Воронцов. SPDX-License-Identifier: GPL-3.0-only
-"""Форматы чисел Excel: разделы, цвета, условия, даты, проценты, дроби, экспонента."""
+"""Форматы чисел .xlsx: разделы, цвета, условия, даты, проценты, дроби, экспонента."""
 
 import datetime as _dt
 import math
@@ -219,13 +219,10 @@ def _format_number(v, sec):
     percent = sum(1 for k, t in toks if k == "ch" and t == "%")
     v = v * (100 ** percent)
     plain = "".join(t for k, t in toks if k == "ch")
-    # дробь
     if "/" in plain and re.search(r"[?0#]\s*/\s*[?0#\d]", plain):
         return _format_fraction(v, toks)
-    # экспонента
     if re.search(r"[eE][+-]", plain):
         return _format_sci(v, toks)
-    # масштаб запятыми после цифр
     m = re.search(r"[0#?](,+)(?:[^0#?,]|$)", plain)
     if m:
         v = v / (1000 ** len(m.group(1)))
@@ -244,7 +241,6 @@ def _format_number(v, sec):
     int_s, _, frac_s = s.partition(".")
     if int_s == "0" and ip and "0" not in ip:
         int_s = ""
-    # минимум цифр по нулям
     zeros = ip.count("0")
     if len(int_s) < zeros:
         int_s = "0" * (zeros - len(int_s)) + int_s
@@ -255,7 +251,6 @@ def _format_number(v, sec):
         rev = int_s.strip()[::-1]
         int_s = THOUSANDS.join(rev[i:i + 3] for i in range(0, len(rev), 3))[::-1]
     if fp:
-        # обрезка незначащих # в дробной части
         keep = len(fp.rstrip("#?"))
         chars = list(frac_s)
         while len(chars) > keep and chars[-1] == "0":
@@ -350,7 +345,6 @@ def _format_date(v, sec):
     ampm = bool(re.search(r"AM/PM|A/P", sec, re.I))
     sec = re.sub(r"\s*(AM/PM|A/P)", "", sec, flags=re.I)
     toks = list(_tokens(sec))
-    # объединяем повторяющиеся буквы
     groups = []
     for k, t in toks:
         if k == "ch" and groups and groups[-1][0] == "ch" and groups[-1][1][0].lower() == t.lower() and t.lower() in "ymdhs":

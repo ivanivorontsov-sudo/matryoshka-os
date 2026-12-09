@@ -2,7 +2,7 @@
 """Операции над слайдами, которых нет в python-pptx: копия слайда, перенос, строки и столбцы таблиц.
 
 Копия слайда переносит всё дерево фигур, фон, переход и анимацию. Картинки и медиа остаются
-общими (так делает и PowerPoint), а диаграммы, SmartArt и OLE-объекты копируются отдельными
+общими , а диаграммы, SmartArt и OLE-объекты копируются отдельными
 частями, чтобы правка копии не меняла оригинал. Заметки докладчика копируются текстом.
 """
 
@@ -19,7 +19,6 @@ PNS = ooxml.P
 A = ooxml.A
 R = ooxml.R
 
-# Части, которые копируем, а не делим между слайдами.
 _COPY = {RT.CHART, RT.DIAGRAM_DATA, RT.DIAGRAM_LAYOUT, RT.DIAGRAM_QUICK_STYLE, RT.DIAGRAM_COLORS,
          "http://schemas.microsoft.com/office/2007/relationships/diagramDrawing", RT.OLE_OBJECT, RT.PACKAGE,
          "http://schemas.openxmlformats.org/officeDocument/2006/relationships/chartUserShapes",
@@ -73,9 +72,6 @@ def duplicate_slide(prs, index, to=None):
     src = slides[int(index)]
     new = slides.add_slide(src.slide_layout)
     package = prs.part.package
-    # Новый слайд из макета приносит свои заполнители — заменяем всё содержимое копией.
-    # python-pptx запоминает объект spTree нового слайда, поэтому сами узлы cSld и spTree оставляем,
-    # а меняем их содержимое — иначе правки копии уходили бы в отцепленное дерево.
     new_el, src_el = new._element, src._element
     csld = new_el.find("{%s}cSld" % PNS)
     tree = csld.find("{%s}spTree" % PNS)
@@ -122,7 +118,6 @@ def duplicate_slide(prs, index, to=None):
             target = _copy_part(rel.target_part, package, done) if rel.reltype in _COPY else rel.target_part
             rid = new.part.rels.get_or_add(rel.reltype, target)
         mapping[rel.rId] = rid
-    # rId нового слайда могут совпасть со старыми, но указывать на другое — переписываем разом.
     _remap(new_el, mapping)
     if src.has_notes_slide:
         text = src.notes_slide.notes_text_frame.text if src.notes_slide.notes_text_frame is not None else ""
@@ -146,7 +141,6 @@ def move_slide(prs, old, new):
     return new
 
 
-# ---------- таблицы на слайдах ----------
 
 def _tbl(shape):
     tbl = shape._element.find(".//{%s}tbl" % A)
@@ -197,7 +191,7 @@ def _text(tc):
 
 
 def _fit_frame(shape, tbl):
-    """Рамка таблицы = сумма столбцов × сумма строк, иначе PowerPoint рисует её не там."""
+    """Рамка таблицы = сумма столбцов × сумма строк, иначе редактор презентаций рисует её не там."""
     ext = shape._element.find("{%s}xfrm/{%s}ext" % (PNS, A))
     if ext is None:
         return
@@ -219,7 +213,6 @@ def insert_row(shape, at, count=1):
             inside = at < len(rows) and tc.get("vMerge") == "1"
             tc.attrib.pop("rowSpan", None)
             if inside:
-                # строка внутри вертикального объединения — растягиваем его
                 origin = _origin_above(rows, at, c)
                 if origin is not None:
                     origin.set("rowSpan", str(int(origin.get("rowSpan", "1")) + 1))

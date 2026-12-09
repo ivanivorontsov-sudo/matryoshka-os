@@ -11,8 +11,8 @@ android {
         applicationId = "su.matryoshka.office"
         minSdk = 24
         targetSdk = 35
-        versionCode = 100
-        versionName = "1.0.0"
+        versionCode = 130
+        versionName = "1.3.0"
         ndk {
             abiFilters += listOf("arm64-v8a", "x86_64")
         }
@@ -54,6 +54,7 @@ chaquopy {
         version = "3.13"
         pip {
             install("lxml")
+            install("certifi")
             install("python-docx")
             install("openpyxl")
             install("python-pptx")

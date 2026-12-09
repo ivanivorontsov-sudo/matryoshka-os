@@ -1,8 +1,8 @@
 # Copyright (c) 2026 Иван Воронцов. SPDX-License-Identifier: GPL-3.0-only
-"""Лист «Таблиц» на экране: модель Qt без ограничения на 40 строк, форматы чисел Excel (numfmt),
+"""Лист «Таблиц» на экране: модель Qt без ограничения на 40 строк, форматы чисел .xlsx (numfmt),
 шрифты, заливка, выравнивание, условное форматирование (сравнения и цветовые шкалы),
 объединения, ширины и высоты из файла, диаграммы своим движком (charts.py),
-меню строк и столбцов как в Excel (вставка/удаление со сдвигом формул — sheetops)."""
+меню строк и столбцов (вставка/удаление со сдвигом формул — sheetops)."""
 
 import datetime as _dt
 
@@ -116,7 +116,6 @@ class SheetModel(QAbstractTableModel):
         self.ncols = max(26, (self.ws.max_column or 1) + 10)
         self._cf = None
 
-    # --- размеры
     def rowCount(self, parent=QModelIndex()):
         return 0 if parent.isValid() else self.nrows
 
@@ -131,7 +130,6 @@ class SheetModel(QAbstractTableModel):
     def flags(self, index):
         return Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEditable
 
-    # --- значения
     def _cell(self, r, c):
         return self.ws._cells.get((r + 1, c + 1))
 
@@ -146,7 +144,7 @@ class SheetModel(QAbstractTableModel):
             return str(v), None
         try:
             return numfmt.format_value(v, cell.number_format or "General")
-        except Exception:  # noqa: BLE001
+        except Exception:
             return str(v), None
 
     def data(self, index, role=Qt.ItemDataRole.DisplayRole):
@@ -215,7 +213,7 @@ class SheetModel(QAbstractTableModel):
         if self.book.has_formulas():
             try:
                 self.book.evaluate()
-            except Exception:  # noqa: BLE001
+            except Exception:
                 pass
             self._cf = None
             self.dataChanged.emit(self.index(0, 0), self.index(self.nrows - 1, self.ncols - 1))
@@ -224,7 +222,6 @@ class SheetModel(QAbstractTableModel):
             self.dataChanged.emit(index, index)
         return True
 
-    # --- условное форматирование
     def conditional(self, r, c):
         if self._cf is None:
             self._build_cf()
@@ -241,7 +238,7 @@ class SheetModel(QAbstractTableModel):
             for rule in cf.rules:
                 try:
                     self._apply_rule(rule, cells)
-                except Exception:  # noqa: BLE001 — сложные правила (формулы) пока не рисуем
+                except Exception:
                     continue
 
     def _num(self, rr, cc):
@@ -266,7 +263,7 @@ class SheetModel(QAbstractTableModel):
         expr = re.sub(r"(\$?)([A-Za-z]{1,3})(\$?)(\d+)", sub, text)
         try:
             return evaluate("=" + expr, [[]], 0, 0)
-        except Exception:  # noqa: BLE001
+        except Exception:
             return None
 
     def _apply_rule(self, rule, cells):
@@ -413,7 +410,7 @@ class SheetGrid(QTableView):
         self.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
         pane = ws.sheet_view.pane
         if pane is not None and pane.state == "frozen":
-            pass  # QTableView не умеет закрепление; адрес показываем в строке состояния
+            pass
 
     def keyPressEvent(self, event):
         if event.matches(QKeySequence.StandardKey.Paste if hasattr(QKeySequence, "StandardKey") else getattr(QKeySequence, "Paste", None) or QKeySequence("Ctrl+V")) or (
@@ -478,7 +475,7 @@ class SheetGrid(QTableView):
         menu.exec(header.mapToGlobal(pos))
 
     def current_region(self, col):
-        """Область данных вокруг столбца, как Ctrl+A в Excel: сплошной прямоугольник заполненных ячеек."""
+        """Область данных вокруг столбца, как Ctrl+A: сплошной прямоугольник заполненных ячеек."""
         ws = self.model_.ws
         filled = {k for k, v in ws._cells.items() if v.value not in (None, "")}
         rows = sorted(r for r, c in filled if c == col)
@@ -502,14 +499,14 @@ def chart_images(book, sheet_name, height=200):
     out = []
     try:
         items = book.charts(sheet_name)
-    except Exception:  # noqa: BLE001
+    except Exception:
         return out
     for model, anchor in items:
         w = max(240.0, min(520.0, float(anchor.get("width") or 360)))
         h = max(160.0, min(320.0, float(anchor.get("height") or height)))
         try:
             out.append((ch.render_image(model, w, h), w, h))
-        except Exception:  # noqa: BLE001
+        except Exception:
             continue
     return out
 

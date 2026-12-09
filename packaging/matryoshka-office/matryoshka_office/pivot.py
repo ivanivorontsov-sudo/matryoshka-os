@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Иван Воронцов. SPDX-License-Identifier: GPL-3.0-only
-"""Настоящие сводные таблицы Excel: кэш, записи и описание таблицы, значения считаются сразу."""
+"""Настоящие сводные таблицы .xlsx: кэш, записи и описание таблицы, значения считаются сразу."""
 
 import json
 from datetime import date, datetime
@@ -321,7 +321,7 @@ def read_source(book, source, sheet=None):
     c1, r1, c2, r2 = range_boundaries(source.replace("$", ""))
     try:
         book.evaluate()
-    except Exception:  # noqa: BLE001
+    except Exception:
         pass
     headers = []
     for c in range(c1, c2 + 1):

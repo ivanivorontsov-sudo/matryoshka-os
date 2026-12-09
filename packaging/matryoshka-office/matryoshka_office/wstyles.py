@@ -33,7 +33,6 @@ def on(el):
     return el.get(w("val"), "1") not in ("0", "false", "off", "none")
 
 
-# Метрически совместимые замены шрифтов Microsoft.
 FONT_SUBST = {
     "calibri": "Carlito",
     "calibri light": "Carlito",
@@ -108,7 +107,6 @@ class Styles:
         self.numbering = Numbering(letter)
         self._chain_cache = {}
 
-    # --- цепочки стилей -------------------------------------------------
     def chain(self, sid):
         """Стили от базового к производному."""
         if sid in self._chain_cache:
@@ -132,7 +130,6 @@ class Styles:
                 return ps.get(w("val"))
         return self.default_para
 
-    # --- свойства абзаца ------------------------------------------------
     def para_props(self, p, table_style=None):
         props = {
             "jc": "left", "ind_left": 0.0, "ind_right": 0.0, "ind_first": 0.0,
@@ -160,7 +157,6 @@ class Styles:
                         props["num"] = num
         return props
 
-    # --- свойства текста ------------------------------------------------
     def run_props(self, p_style, rpr, table_style=None, extra=None):
         props = {
             "font": None, "font_theme": None, "size": 11.0, "bold": False, "italic": False,
@@ -319,7 +315,6 @@ def _merge_rpr(props, rpr):
         props["spacing"] = tw(spc.get(w("val")))
 
 
-# --- нумерация --------------------------------------------------------
 
 ROMAN = [(1000, "m"), (900, "cm"), (500, "d"), (400, "cd"), (100, "c"), (90, "xc"),
          (50, "l"), (40, "xl"), (10, "x"), (9, "ix"), (5, "v"), (4, "iv"), (1, "i")]

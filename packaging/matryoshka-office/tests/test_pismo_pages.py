@@ -113,7 +113,7 @@ class LayoutTests(unittest.TestCase):
 
 
 class RigidTableTests(unittest.TestCase):
-    """Таблицы не «расползаются» в Word: fixed, явная сетка, tcW, поля ячеек."""
+    """Таблицы не «расползаются» в других редакторах: fixed, явная сетка, tcW, поля ячеек."""
 
     def _check(self, tbl):
         from matryoshka_office import wtables
@@ -141,8 +141,7 @@ class RigidTableTests(unittest.TestCase):
         tbl = again.tables()[0]
         grid, total = self._check(tbl)
         self.assertEqual(total, wtables.section_width(tbl))
-        self.assertLessEqual(max(grid) - min(grid), 4)  # содержимое не раздвигает столбцы
-        # вёрстка следует жёсткой сетке
+        self.assertLessEqual(max(grid) - min(grid), 4)
         pages, _ = layout.layout(again)
         cells = sorted({round(ln.x) for ln in lines(pages[0]) if getattr(ln, "cell", None) is not None})
         steps = [b - a for a, b in zip(cells, cells[1:])]

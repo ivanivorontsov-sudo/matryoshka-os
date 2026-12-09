@@ -62,11 +62,10 @@ class Slides(unittest.TestCase):
         self.assertTrue(st[1]["animation"])
         pic_a = [s for s in a.shapes if s.shape_type == 13][0]
         pic_b = [s for s in b.shapes if s.shape_type == 13][0]
-        self.assertEqual(pic_a.image.blob, pic_b.image.blob)  # картинка общая — как у PowerPoint
+        self.assertEqual(pic_a.image.blob, pic_b.image.blob)
         ch_a = [s for s in a.shapes if s.has_chart][0].chart
         ch_b = [s for s in b.shapes if s.has_chart][0].chart
-        self.assertNotEqual(ch_a.part.partname, ch_b.part.partname)  # диаграмма — своя копия
-        # правка копии не трогает оригинал
+        self.assertNotEqual(ch_a.part.partname, ch_b.part.partname)
         data = CategoryChartData()
         data.categories = ["Чай", "Кофе"]
         data.add_series("Сумма", (1, 2))
@@ -76,7 +75,6 @@ class Slides(unittest.TestCase):
         va = list([s for s in D.prs.slides[0].shapes if s.has_chart][0].chart.plots[0].series[0].values)
         vb = list([s for s in D.prs.slides[1].shapes if s.has_chart][0].chart.plots[0].series[0].values)
         self.assertEqual((va, vb), ([200.0, 300.0], [1.0, 2.0]))
-        # и файл открывает сам python-pptx (эталон), без нашего слоя
         Presentation(io.BytesIO(D.save_bytes()))
 
     def test_duplicate_twice_and_move(self):
@@ -118,7 +116,7 @@ class SlideTables(unittest.TestCase):
         frame = self.table(D)
         width = frame.width
         D.table_rows(0, 1, 2)
-        D.table_rows(0, 5, 1)  # в конец
+        D.table_rows(0, 5, 1)
         D = reopen(D)
         self.assertEqual(self.grid(D), [["А", "Б", "В"], ["", "", ""], ["", "", ""], ["1", "2", "3"], ["4", "5", "6"], ["", "", ""]])
         f = self.table(D)
@@ -144,24 +142,24 @@ class SlideTables(unittest.TestCase):
     def test_merges_grow_and_shrink(self):
         D = self.deck()
         t = self.table(D).table
-        t.cell(0, 0).merge(t.cell(0, 1))  # шапка на два столбца
-        t.cell(1, 2).merge(t.cell(2, 2))  # столбец В на две строки
+        t.cell(0, 0).merge(t.cell(0, 1))
+        t.cell(1, 2).merge(t.cell(2, 2))
         D.dirty = True
         D = reopen(D)
-        D.table_cols(0, 1, 1)  # внутрь объединения шапки
-        D.table_rows(0, 2, 1)  # внутрь вертикального объединения
+        D.table_cols(0, 1, 1)
+        D.table_rows(0, 2, 1)
         D = reopen(D)
         t = self.table(D).table
         self.assertEqual(t.cell(0, 0).span_width, 3)
         self.assertEqual(t.cell(1, 3).span_height, 3)
-        D.table_cols(0, 0, 1, delete=True)  # удаляем начало объединения — текст переезжает
+        D.table_cols(0, 0, 1, delete=True)
         D.table_rows(0, 1, 1, delete=True)
         D = reopen(D)
         t = self.table(D).table
         self.assertEqual(t.cell(0, 0).span_width, 2)
         self.assertIn("А", t.cell(0, 0).text)
         self.assertEqual(t.cell(1, 2).span_height, 2)
-        self.assertEqual(t.cell(1, 2).text, "3\n6")  # python-pptx при объединении собрал текст в начало
+        self.assertEqual(t.cell(1, 2).text, "3\n6")
 
     def test_insert_keeps_cell_style(self):
         D = self.deck()
@@ -174,7 +172,7 @@ class SlideTables(unittest.TestCase):
         tc = self.table(D).table.cell(1, 0)._tc
         end = tc.find(".//%sendParaRPr" % A)
         self.assertIsNotNone(end)
-        self.assertEqual(end.get("b"), "1")  # новая строка печатает тем же шрифтом
+        self.assertEqual(end.get("b"), "1")
 
 
 if __name__ == "__main__":

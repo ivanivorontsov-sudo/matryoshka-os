@@ -46,8 +46,8 @@ class Book:
 
     def __init__(self, raw):
         from .strict import to_transitional
-        self.source = raw              # без правок отдаём исходные байты
-        raw = to_transitional(raw)     # Strict OOXML openpyxl открыл бы пустым
+        self.source = raw
+        raw = to_transitional(raw)
         self.raw = raw
         self.dirty = False
         self.cache = {}
@@ -88,7 +88,7 @@ class Book:
     def sheet(self, name=None):
         if name is None:
             ws = self.wb.active
-            if ws is None or not hasattr(ws, "iter_rows"):  # активен лист-диаграмма или книга без активного
+            if ws is None or not hasattr(ws, "iter_rows"):
                 ws = self.wb.worksheets[0] if self.wb.worksheets else self.wb.create_sheet("Лист1")
             return ws
         if name not in self.wb.sheetnames:
@@ -173,7 +173,6 @@ class Book:
         self.dirty = True
         return "высота строки изменена"
 
-    # --- строки и столбцы как в Excel: формулы, объединения, условия, имена, диаграммы едут следом
     def insert_rows(self, at, count=1, sheet=None):
         from . import sheetops
         return sheetops.insert_rows(self, at, count, sheet)

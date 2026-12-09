@@ -8,12 +8,12 @@ import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import ooxml_validate as V  # noqa: E402
+import ooxml_validate as V
 
-from matryoshka_office import wtabedit as T  # noqa: E402
-from matryoshka_office.book import Book  # noqa: E402
-from matryoshka_office.deck import Deck  # noqa: E402
-from matryoshka_office.letter import Letter  # noqa: E402
+from matryoshka_office import wtabedit as T
+from matryoshka_office.book import Book
+from matryoshka_office.deck import Deck
+from matryoshka_office.letter import Letter
 
 
 def png():

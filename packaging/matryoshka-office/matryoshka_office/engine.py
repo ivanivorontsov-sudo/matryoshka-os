@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Иван Воронцов. SPDX-License-Identifier: GPL-3.0-only
-"""Вычисление формул Excel библиотекой formulas (EUPL-1.1+)."""
+"""Вычисление формул .xlsx библиотекой formulas (EUPL-1.1+)."""
 
 import os
 import re

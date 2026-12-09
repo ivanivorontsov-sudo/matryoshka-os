@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Иван Воронцов. SPDX-License-Identifier: GPL-3.0-only
-"""Удаление дубликатов, аудит формул, анализ данных и совместимость новых функций Excel."""
+"""Удаление дубликатов, аудит формул, анализ данных и совместимость новых функций .xlsx."""
 
 import math
 import re
@@ -42,7 +42,7 @@ def add_prefixes(formula):
         return formula
     try:
         tokens = Tokenizer(strip_prefixes(formula)).items
-    except Exception:  # noqa: BLE001
+    except Exception:
         return formula
     params = set()
     stack = []
@@ -117,7 +117,7 @@ def remove_duplicates(book, ref, columns=None, header=True, sheet=None, match_ca
     ws = book.sheet(sheet)
     try:
         book.evaluate()
-    except Exception:  # noqa: BLE001
+    except Exception:
         pass
     c1, r1, c2, r2 = range_boundaries(ref.replace("$", ""))
     if header:
@@ -181,7 +181,7 @@ ERRORS = ("#REF!", "#NAME?", "#VALUE!", "#DIV/0!", "#N/A", "#NUM!", "#NULL!", "#
 def _r1c1(formula, host):
     try:
         tokens = Tokenizer(formula).items
-    except Exception:  # noqa: BLE001
+    except Exception:
         return formula
     out = []
     hc, hr = range_boundaries(host + ":" + host)[:2]
@@ -201,7 +201,7 @@ def _r1c1(formula, host):
 def _functions(formula):
     try:
         return [t.value[:-1].upper() for t in Tokenizer(formula).items if t.type == Token.FUNC and t.subtype == Token.OPEN]
-    except Exception:  # noqa: BLE001
+    except Exception:
         return []
 
 
@@ -209,7 +209,7 @@ def _ref_size(formula):
     total = 0
     try:
         items = Tokenizer(formula).items
-    except Exception:  # noqa: BLE001
+    except Exception:
         return 0
     for t in items:
         if t.type == Token.OPERAND and t.subtype == Token.RANGE:
@@ -225,7 +225,7 @@ def _ref_size(formula):
             try:
                 a, b, c, d = range_boundaries(area)
                 total += (c - a + 1) * (d - b + 1)
-            except Exception:  # noqa: BLE001
+            except Exception:
                 pass
     return total
 
@@ -233,7 +233,7 @@ def _ref_size(formula):
 def audit(book, sheet=None):
     try:
         book.evaluate()
-    except Exception:  # noqa: BLE001
+    except Exception:
         pass
     names = {n.casefold() for n in book.wb.sheetnames}
     issues = []
@@ -340,7 +340,7 @@ def describe(book, refs, sheet=None, dest=None):
     ws = book.sheet(sheet)
     try:
         book.evaluate()
-    except Exception:  # noqa: BLE001
+    except Exception:
         pass
     cols = [_column(book, ws, r) for r in refs]
     labels = ["Показатель"] + [h for h, _ in cols]
@@ -350,7 +350,7 @@ def describe(book, refs, sheet=None, dest=None):
         for _h, v in cols:
             try:
                 row.append(float(fn(np.array(v))) if len(v) else None)
-            except Exception:  # noqa: BLE001
+            except Exception:
                 row.append(None)
         rows.append(row)
     stat("Количество", len)
@@ -376,7 +376,7 @@ def correlation(book, refs, sheet=None, dest=None):
     ws = book.sheet(sheet)
     try:
         book.evaluate()
-    except Exception:  # noqa: BLE001
+    except Exception:
         pass
     cols = [_column(book, ws, r) for r in refs]
     n = min(len(v) for _h, v in cols)
@@ -394,7 +394,7 @@ def ttest(book, ref_a, ref_b, sheet=None, dest=None, paired=False, equal_var=Fal
     ws = book.sheet(sheet)
     try:
         book.evaluate()
-    except Exception:  # noqa: BLE001
+    except Exception:
         pass
     (ha, a), (hb, b) = _column(book, ws, ref_a), _column(book, ws, ref_b)
     if paired:
@@ -421,7 +421,7 @@ def anova(book, refs, sheet=None, dest=None):
     ws = book.sheet(sheet)
     try:
         book.evaluate()
-    except Exception:  # noqa: BLE001
+    except Exception:
         pass
     groups = [_column(book, ws, r) for r in refs]
     res = stats.f_oneway(*[v for _h, v in groups])
@@ -448,7 +448,7 @@ def regression(book, y_ref, x_refs, sheet=None, dest=None):
     ws = book.sheet(sheet)
     try:
         book.evaluate()
-    except Exception:  # noqa: BLE001
+    except Exception:
         pass
     if isinstance(x_refs, str):
         x_refs = [x_refs]

@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Иван Воронцов. SPDX-License-Identifier: GPL-3.0-only
 """Правка абзаца на месте: вставка и удаление текста, разрез и склейка абзацев,
 начертание фрагмента. Работает прямо с XML абзаца и не теряет оформление
-соседних прогонов (w:r): это нужно для правки на странице, как в Word.
+соседних прогонов (w:r): это нужно для правки на странице.
 
 Смещение в абзаце считается так же, как в layout.py: символы w:t, w:tab и
 w:br по 1, удалённый текст (w:del) не считается."""
@@ -39,7 +39,7 @@ def text_map(p):
     pos = 0
     for el in p.iter(w("t"), w("tab"), w("br"), w("cr")):
         if el.tag == w("tab") and el.getparent().tag != w("r"):
-            continue  # табуляции в w:tabs (pPr)
+            continue
         if _in_del(el, p):
             continue
         n = len(el.text or "") if el.tag == w("t") else 1
@@ -95,7 +95,6 @@ def insert_text(p, offset, text):
                 if a < offset or offset == b:
                     break
     if target is None:
-        # подходящего w:t нет — новый прогон рядом с ближайшим элементом
         run = etree.Element(w("r"))
         rpr = None
         before = None
@@ -149,7 +148,6 @@ def insert_text(p, offset, text):
             t2 = etree.SubElement(tail_run, w("t"))
             _set_text(t2, tail)
             new_run.addnext(tail_run)
-            # остаток исходного прогона после t уходит в хвост
             after = False
             for child in list(run):
                 if after:
@@ -259,7 +257,6 @@ def _split_run_at(p, offset):
             k = offset - a
             src = el.text or ""
             twin = copy.deepcopy(run)
-            # в первом прогоне — всё до el плюс голова el
             after = False
             for child in list(run):
                 if after:
@@ -319,7 +316,7 @@ PPR_ORDER = ["pStyle", "keepNext", "keepLines", "pageBreakBefore", "framePr", "w
 
 
 def ordered_child(parent, tag, order=PPR_ORDER):
-    """Дочерний элемент в порядке схемы OOXML (Word строг к порядку)."""
+    """Дочерний элемент в порядке схемы OOXML (редактор строг к порядку)."""
     found = parent.find(w(tag))
     if found is not None:
         return found
@@ -381,7 +378,6 @@ def set_line_spacing(p, multiple=None, before_pt=None, after_pt=None, exact_pt=N
         sp.set(w("after"), str(int(after_pt * 20)))
 
 
-# --- режим исправлений ---------------------------------------------------
 
 def _rev_attrs(el, author, rid):
     from datetime import datetime, timezone

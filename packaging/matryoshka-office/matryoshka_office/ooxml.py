@@ -28,14 +28,11 @@ def w(tag):
     return "{%s}%s" % (W, tag)
 
 
-# Без внешних сущностей и сети: файл из чужих рук не может прочитать диск или сходить в интернет (XXE).
 PARSER = etree.XMLParser(resolve_entities=False, no_network=True, huge_tree=True, load_dtd=False)
 
 
 def parse(data):
     root = etree.fromstring(data, PARSER)
-    # DTD в OOXML запрещён (ECMA-376, часть 2). Нераскрытые ссылки на сущности выбрасываем,
-    # иначе после сохранения без DOCTYPE файл не откроется ни у нас, ни в Word.
     for ent in [e for e in root.iter() if isinstance(e, etree._Entity)]:
         parent = ent.getparent()
         if parent is None:
@@ -162,7 +159,7 @@ RPR_ORDER = ["rStyle", "rFonts", "b", "bCs", "i", "iCs", "caps", "smallCaps", "s
 
 
 def sort_rpr(rpr):
-    """Порядок дочерних элементов w:rPr по схеме, иначе Word ругается на файл."""
+    """Порядок дочерних элементов w:rPr по схеме, иначе редактор ругается на файл."""
     kids = list(rpr)
     def rank(el):
         local = el.tag.split("}")[-1] if isinstance(el.tag, str) else ""

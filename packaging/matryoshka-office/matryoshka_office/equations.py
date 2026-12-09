@@ -44,9 +44,6 @@ ACCENTS = {"hat": "\u0302", "vec": "\u20D7", "dot": "\u0307", "ddot": "\u0308", 
 BINOPS = set("+-=<>±∓×÷·≤≥≠≈≡→←⇒⇔∈∉⊂⊆∪∩∼∝") | {"−"}
 
 
-# ---------------------------------------------------------------------------
-# Линейная запись -> OMML
-# ---------------------------------------------------------------------------
 
 TOK = re.compile(r"\\[A-Za-z]+|\\\\|\\[{}|,;! ]|[{}^_&/()\[\]|]|\d+(?:[.,]\d+)?|\s+|.", re.S)
 
@@ -99,7 +96,6 @@ class _Parser:
     def parse_script_arg(self):
         t = self.peek()
         if t == "(":
-            # a/(b+c): скобки знаменателя уходят
             self.take()
             seq = self.parse_seq(stop=(")",))
             if self.peek() == ")":
@@ -403,9 +399,6 @@ def to_omml(text, display=False):
     return math
 
 
-# ---------------------------------------------------------------------------
-# OMML -> линейная запись (для нейросети и правки)
-# ---------------------------------------------------------------------------
 
 def to_linear(el):
     tag = el.tag.split("}")[-1] if isinstance(el.tag, str) else ""
@@ -493,9 +486,6 @@ def _mat_body(el):
     return " \\\\ ".join(" & ".join(to_linear(e) for e in mr.findall(m("e"))) for mr in el.findall(m("mr")))
 
 
-# ---------------------------------------------------------------------------
-# Вёрстка и отрисовка OMML
-# ---------------------------------------------------------------------------
 
 MATH_FONT = "DejaVu Serif"
 
@@ -890,7 +880,6 @@ def _wrap_delims(body, beg, end, size):
         natural = fm.ascent() + fm.descent()
         sy = max(1.0, total / (natural * 0.9))
         w = fm.horizontalAdvance(ch)
-        # центр символа на оси формулы
         base_y = ax + (fm.ascent() - fm.descent()) * 0.5 * sy * 0.9
         return MBox(w + size * 0.04, half - ax, half + ax, [("stext", size * 0.02, base_y, ch, size, sy)])
 
@@ -965,7 +954,7 @@ MathBox = MBox
 
 try:
     from PyQt6.QtWidgets import QDialog as _QDialog
-except Exception:  # pragma: no cover
+except Exception:
     _QDialog = object
 
 

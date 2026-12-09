@@ -39,13 +39,6 @@ class LetterArea(QWidget):
         box = QVBoxLayout(self)
         box.setContentsMargins(0, 0, 0, 0)
         box.setSpacing(0)
-        self.ribbon = QToolBar()
-        from . import theme as T
-        self.ribbon.setStyleSheet(T.ribbon_qss("top"))
-        box.addWidget(self.ribbon)
-        self.ribbon2 = QToolBar()
-        self.ribbon2.setStyleSheet(T.ribbon_qss("second"))
-        box.addWidget(self.ribbon2)
         self.stack = QStackedWidget()
         box.addWidget(self.stack, 1)
         self.pages = PageView(window)
@@ -64,106 +57,146 @@ class LetterArea(QWidget):
 
     def retint(self):
         from . import theme as T
-        self.ribbon.setStyleSheet(T.ribbon_qss("top"))
-        self.ribbon2.setStyleSheet(T.ribbon_qss("second"))
-        self.track.setStyleSheet("color: %s;" % T.current()["fg"])
-        self.markup.setStyleSheet("color: %s;" % T.current()["fg"])
+        self.track.setStyleSheet("color: %s;" % T.current()["ribbon_fg"])
+        self.markup.setStyleSheet("color: %s;" % T.current()["ribbon_fg"])
         if hasattr(self, "pages") and hasattr(self.pages, "retint"):
             self.pages.retint()
         if self.draft is not None and hasattr(self.draft, "retint"):
             self.draft.retint()
 
-    # --- лента ----------------------------------------------------------------
     def _build(self):
-        r = self.ribbon
         self.style_box = QComboBox()
         for title, sid in STYLES:
             self.style_box.addItem(title, sid)
+        self.style_box.setMinimumWidth(150)
+        self.style_box.setToolTip("Стиль абзаца")
         self.style_box.activated.connect(self._style)
-        r.addWidget(self.style_box)
         self.font_box = QFontComboBox()
         self.font_box.setMaximumWidth(190)
+        self.font_box.setToolTip("Шрифт")
         self.font_box.activated.connect(lambda _i: self.canvas.apply_format(name=self.font_box.currentFont().family()))
-        r.addWidget(self.font_box)
         self.size_box = QComboBox()
         self.size_box.setEditable(True)
+        self.size_box.setToolTip("Размер шрифта")
         for s in (8, 9, 10, 10.5, 11, 12, 14, 16, 18, 20, 24, 28, 36, 48, 72):
             self.size_box.addItem(("%g" % s))
         self.size_box.activated.connect(lambda _i: self._size())
         self.size_box.setMaximumWidth(64)
-        r.addWidget(self.size_box)
-        r.addSeparator()
-        r.addWidget(_btn("Ж", "Полужирный (Ctrl+B)", lambda: self.canvas.toggle("bold"), bold=True))
-        r.addWidget(_btn("К", "Курсив (Ctrl+I)", lambda: self.canvas.toggle("italic"), italic=True))
-        r.addWidget(_btn("Ч", "Подчёркнутый (Ctrl+U)", lambda: self.canvas.toggle("underline"), underline=True))
-        r.addWidget(_btn("З̶", "Зачёркнутый", lambda: self.canvas.toggle("strike")))
-        r.addWidget(_btn("x²", "Надстрочный", lambda: self.canvas.apply_format(vert="superscript")))
-        r.addWidget(_btn("x₂", "Подстрочный", lambda: self.canvas.apply_format(vert="subscript")))
-        r.addWidget(_btn("A", "Цвет текста", self._color))
-        r.addWidget(_btn("▮", "Выделение маркером", lambda: self.canvas.apply_format(highlight="yellow")))
-        r.addSeparator()
-        for text, jc, tip in (("⯇", "left", "По левому краю"), ("≡", "center", "По центру"), ("⯈", "right", "По правому краю"), ("☰", "both", "По ширине")):
-            r.addWidget(_btn(text, tip, lambda _c=False, j=jc: self._para(lambda p: wedit.set_alignment(p, j))))
-        r.addWidget(_btn("•", "Маркированный список", lambda: self._list("bullet")))
-        r.addWidget(_btn("1.", "Нумерованный список", lambda: self._list("decimal")))
-        r.addWidget(_btn("→", "Увеличить отступ", lambda: self._indent(36)))
-        r.addWidget(_btn("←", "Уменьшить отступ", lambda: self._indent(-36)))
-        r.addWidget(_btn("1,5", "Междустрочный 1,5", lambda: self._para(lambda p: wedit.set_line_spacing(p, 1.5))))
-        r2 = self.ribbon2
-        for text, tip, slot in (
-            ("Таблица", "Вставить таблицу", self._table),
-            ("Ширина таблицы", "Разовый автоподбор ширины столбцов; после него ширины жёсткие", self._table_width),
-            ("Правка таблицы ▾", "Строки, столбцы, объединение, разбиение, сортировка, формулы, оформление", self._table_menu),
-            ("Рисунок", "Вставить рисунок", self._image),
-            ("Формула", "Редактор формул", self._equation),
-            ("Разрыв страницы", "Начать новую страницу", self._page_break),
-            ("Раздел", "Разрыв раздела со следующей страницы", self._section_break),
-            ("Колонки", "Газетные колонки раздела", self._columns),
-            ("Поля", "Поля и ориентация страницы", self._margins),
-            ("Колонтитулы", "Верхний и нижний колонтитулы", self._headers),
-            ("№ стр.", "Номер страницы в нижнем колонтитуле", self._page_numbers),
-            ("Сноска", "Сноска внизу страницы", self._footnote),
-            ("Примечание", "Примечание на полях", self._comment),
-            ("Оглавление", "Собрать оглавление", self._toc),
-            ("Рассылка", "Слияние с таблицей xlsx/csv", self._merge),
-            ("Статистика", "Слова, знаки, абзацы и страницы; для выделения — отдельно", self._stats),
-            ("Убрать пустые страницы", "Найти пустые страницы и убрать лишние абзацы и разрывы", self._blank_pages),
-        ):
-            b = QPushButton(text)
-            b.setToolTip(tip)
-            b.clicked.connect(slot)
-            r2.addWidget(b)
-        r2.addSeparator()
-        self.track = QCheckBox("Исправления")
         from . import theme as T
-        self.track.setStyleSheet("color: %s;" % T.current()["fg"])
+        self.track = QCheckBox("Записывать исправления")
+        self.track.setStyleSheet("color: %s;" % T.current()["ribbon_fg"])
         self.track.toggled.connect(self._track)
-        r2.addWidget(self.track)
-        self.markup = QCheckBox("Поля рецензирования")
-        self.markup.setStyleSheet("color: %s;" % T.current()["fg"])
+        self.markup = QCheckBox("Показывать примечания")
+        self.markup.setStyleSheet("color: %s;" % T.current()["ribbon_fg"])
         self.markup.setChecked(True)
         self.markup.toggled.connect(self._markup)
-        r2.addWidget(self.markup)
-        accept = QPushButton("Принять все")
-        accept.clicked.connect(lambda: self._doc_call(lambda d: d.accept_changes()))
-        r2.addWidget(accept)
-        reject = QPushButton("Отклонить все")
-        reject.clicked.connect(lambda: self._doc_call(lambda d: d.reject_changes()))
-        r2.addWidget(reject)
-        r2.addSeparator()
         self.mode = QComboBox()
         self.mode.addItems(["Разметка страницы", "Черновик", "Без страниц"])
         self.mode.currentIndexChanged.connect(self._mode)
-        r2.addWidget(self.mode)
-        self.zoom = QSlider(Qt.Orientation.Horizontal)
-        self.zoom.setRange(40, 250)
+        self.zoom = QSlider(Qt.Orientation.Horizontal, self)
+        self.zoom.setRange(25, 300)
         self.zoom.setValue(int(self.canvas.zoom * 100))
-        self.zoom.setMaximumWidth(120)
         self.zoom.valueChanged.connect(lambda v: self.canvas.set_zoom(v / 100.0))
-        r2.addWidget(QLabel(" Масштаб "))
-        r2.addWidget(self.zoom)
+        self.zoom.hide()
 
-    # --- общее ---------------------------------------------------------------
+    def zoom_percent(self):
+        return int(round(self.canvas.zoom * 100))
+
+    def set_zoom_percent(self, value):
+        self.canvas.set_zoom(value / 100.0)
+
+    def clipboard(self, what):
+        from PyQt6.QtCore import QEvent
+        from PyQt6.QtGui import QKeyEvent, QKeySequence
+        keys = {"copy": Qt.Key.Key_C, "cut": Qt.Key.Key_X, "paste": Qt.Key.Key_V}
+        self.canvas.setFocus()
+        ev = QKeyEvent(QEvent.Type.KeyPress, keys[what], Qt.KeyboardModifier.ControlModifier, "")
+        self.canvas.keyPressEvent(ev)
+
+    def find_replace(self):
+        dlg = QDialog(self)
+        dlg.setWindowTitle("Найти и заменить")
+        form = QFormLayout(dlg)
+        find = QLineEdit(self.canvas.selected_text() if self.canvas.selection() is not None else "")
+        repl = QLineEdit()
+        case = QCheckBox("С учётом регистра")
+        form.addRow("Найти", find)
+        form.addRow("Заменить на", repl)
+        form.addRow(case)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        buttons.button(QDialogButtonBox.StandardButton.Ok).setText("Заменить все")
+        buttons.accepted.connect(dlg.accept)
+        buttons.rejected.connect(dlg.reject)
+        form.addRow(buttons)
+        if dlg.exec() != QDialog.DialogCode.Accepted or not find.text():
+            return None
+        return self._doc_call(lambda d: d.find_replace(find.text(), repl.text(), case.isChecked()))
+
+    def quick_style(self, sid):
+        idx = self.style_box.findData(sid)
+        if idx >= 0:
+            self.style_box.setCurrentIndex(idx)
+            self._style()
+
+    def table_op(self, fn, drop_caret=False):
+        rng = self._cell_range()
+        if rng is None:
+            self.window.statusBar().showMessage("Поставьте курсор в таблицу", 5000)
+            return None
+        tbl, r1, c1, r2, c2 = rng
+        return self._tab_do(lambda: fn(self.doc, tbl, r1, c1, r2, c2), drop_caret)
+
+    def _caret_drawing(self):
+        c = self.canvas.caret
+        if c is None:
+            return None
+        WP = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+        for el in c[0].iter(wedit.w("drawing")):
+            for kid in el:
+                if kid.tag in ("{%s}inline" % WP, "{%s}anchor" % WP):
+                    return kid
+        return None
+
+    def image_index(self):
+        node = self._caret_drawing()
+        if node is None:
+            return None
+        WP = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+        inlines = list(self.doc.body().iter("{%s}inline" % WP))
+        return inlines.index(node) if node in inlines else None
+
+    def image_wrap(self, wrap="square", align="right"):
+        idx = self.image_index()
+        if idx is None:
+            self.window.statusBar().showMessage("Обтекание задаётся рисунку в строке. Этот рисунок уже плавающий.", 5000)
+            return None
+        return self._doc_call(lambda d: d.float_image(idx, wrap=wrap, align=align))
+
+    def image_width(self, width_mm):
+        node = self._caret_drawing()
+        if node is None:
+            return None
+        WP = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"
+        A = "http://schemas.openxmlformats.org/drawingml/2006/main"
+
+        def resize(_d):
+            ext = node.find("{%s}extent" % WP)
+            cx, cy = int(ext.get("cx")), int(ext.get("cy"))
+            ncx = int(width_mm * 36000)
+            ncy = int(cy * ncx / max(1, cx))
+            ext.set("cx", str(ncx))
+            ext.set("cy", str(ncy))
+            for e in node.iter("{%s}ext" % A):
+                if e.get("cx") is not None:
+                    e.set("cx", str(ncx))
+                    e.set("cy", str(ncy))
+            self.doc.touch("word/document.xml")
+            return "ширина рисунка %d мм" % width_mm
+        return self._doc_call(resize)
+
+    def contexts(self):
+        return {"table": self._cell_at_caret() is not None, "image": self._caret_drawing() is not None}
+
     @property
     def doc(self):
         from .ui import target
@@ -187,7 +220,7 @@ class LetterArea(QWidget):
         ms = getattr(self.canvas, "layout_ms", 0)
         try:
             self.word_stats = wtools.statistics(self.doc, None, notes=False)
-        except Exception:  # noqa: BLE001
+        except Exception:
             self.word_stats = None
         self._status_line(n, ms)
 
@@ -204,7 +237,11 @@ class LetterArea(QWidget):
                 shown["selection"] = wtools.count_text(sel)
             words = " · " + wtools.summary(shown)
         self.status_text = "Страниц: %d%s · вёрстка %.0f мс · Матрёшка Офис без телеметрии" % (n, words, ms)
-        if self.window.statusBar():
+        counters = getattr(self.window, "set_counters", None)
+        if counters is not None:
+            short = "Страниц: %d%s" % (n, words)
+            counters(self, short)
+        elif self.window.statusBar():
             self.window.statusBar().showMessage(self.status_text)
 
     def _stats(self):
@@ -235,6 +272,9 @@ class LetterArea(QWidget):
         if c is None:
             return
         self._status_line()
+        sync = getattr(self.window, "sync_context", None)
+        if sync is not None:
+            sync(self)
         info = wedit.run_props_at(c[0], max(0, c[2]))
         ppr = c[0].find(wedit.w("pPr"))
         sid = "Normal"
@@ -281,7 +321,6 @@ class LetterArea(QWidget):
         cur = p
         while cur is not None and cur.getparent() is not None and cur.getparent() is not self.doc.body():
             cur = cur.getparent()
-        # абзац в таблице: берём абзац перед таблицей
         idx = 0
         for el in self.doc.body():
             if el is cur:
@@ -290,7 +329,6 @@ class LetterArea(QWidget):
                 idx += 1
         return max(0, idx - 1)
 
-    # --- действия ------------------------------------------------------------
     def _style(self):
         sid = self.style_box.currentData()
         self.doc._ensure_named_styles()
@@ -398,7 +436,6 @@ class LetterArea(QWidget):
             self.doc.touch("word/document.xml")
         self.window.refresh()
 
-    # --- правка таблицы по сетке (wtabedit) ---------------------------------------
     def _cell_at_caret(self):
         from . import wtabedit
         if self.canvas.caret is None:
@@ -450,8 +487,8 @@ class LetterArea(QWidget):
             a = menu.addAction("Текст в таблицу (разделитель — табуляция или «;»)")
             a.setEnabled(bool(idx))
             a.triggered.connect(lambda: self._text_to_table(idx))
-            b = menu.addAction("Вставить таблицу из книги Excel…")
-            b.triggered.connect(self._table_from_excel)
+            b = menu.addAction("Вставить таблицу из книги .xlsx…")
+            b.triggered.connect(self._table_from_book)
             menu.exec(QCursor.pos())
             return
         tbl, r1, c1, r2, c2 = rng
@@ -492,7 +529,7 @@ class LetterArea(QWidget):
         menu.addAction("Пересчитать формулы", lambda: self._tab_do(lambda: "формул пересчитано: %d" % T.update_formulas(doc, tbl)))
         menu.addSeparator()
         menu.addAction("Таблицу в текст", lambda: self._tab_do(lambda: T.table_to_text(doc, tbl), True))
-        menu.addAction("Вставить таблицу из книги Excel…", self._table_from_excel)
+        menu.addAction("Вставить таблицу из книги .xlsx…", self._table_from_book)
         menu.exec(QCursor.pos())
 
     def _split_dialog(self, tbl, r, c):
@@ -525,7 +562,7 @@ class LetterArea(QWidget):
         fmt.addItems(["", "0", "0,00", "# ##0", "# ##0,00", "# ##0,00 ₽", "0%"])
         form.addRow("Формула:", fx)
         form.addRow("Формат числа:", fmt)
-        form.addRow(QLabel("Это поле Word: в Word оно тоже обновляется (F9)."))
+        form.addRow(QLabel("Это поле .docx: в других редакторах оно тоже обновляется (F9)."))
         bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         bb.accepted.connect(dlg.accept)
         bb.rejected.connect(dlg.reject)
@@ -541,9 +578,9 @@ class LetterArea(QWidget):
         sep = "\t" if "\t" in text else (";" if ";" in text else ("|" if "|" in text else ","))
         self._tab_do(lambda: T.text_to_table(self.doc, min(idx), max(idx), sep), True)
 
-    def _table_from_excel(self):
+    def _table_from_book(self):
         from . import wtabedit as T
-        path, _ = QFileDialog.getOpenFileName(self, "Книга Excel", "", "Таблицы (*.xlsx *.xlsm)")
+        path, _ = QFileDialog.getOpenFileName(self, "Книга .xlsx", "", "Таблицы (*.xlsx *.xlsm)")
         if not path:
             return
         ref, ok = QInputDialog.getText(self, "Диапазон", "Диапазон (пусто — весь лист), например A1:D20:")

@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Иван Воронцов. SPDX-License-Identifier: GPL-3.0-only
-"""Чтение двоичных .doc (Word 97–2003, [MS-DOC]) и .ppt (PowerPoint 97–2003, [MS-PPT]) без сторонних конвертеров."""
+"""Чтение двоичных .doc (.doc 97–2003, [MS-DOC]) и .ppt (.ppt 97–2003, [MS-PPT]) без сторонних конвертеров."""
 
 import io
 import struct
@@ -17,7 +17,7 @@ def _ole(raw):
     import olefile
     bio = io.BytesIO(raw)
     if not olefile.isOleFile(bio):
-        raise BinaryError("это не файл OLE (Word/PowerPoint 97–2003)")
+        raise BinaryError("это не файл OLE (.doc/.ppt 97–2003)")
     return olefile.OleFileIO(bio)
 
 
@@ -359,7 +359,7 @@ class Doc:
         wd = self.wd
         fc_min, fc_mac = _u32(wd, 0x18), _u32(wd, 0x1C)
         if not (0 < fc_min < fc_mac <= len(wd)):
-            raise BinaryError("старый формат Word 6/95: границы текста повреждены")
+            raise BinaryError("старый формат .doc 6/95: границы текста повреждены")
         lid = _u16(wd, 6)
         codepage = {0x0419: "cp1251", 0x0422: "cp1251", 0x0423: "cp1251", 0x0402: "cp1251", 0x0C1A: "cp1251",
                     0x0405: "cp1250", 0x0415: "cp1250", 0x040E: "cp1250", 0x0408: "cp1253", 0x041F: "cp1254"}.get(lid, "cp1252")
@@ -662,7 +662,7 @@ def _guard(fn, raw):
         return fn(raw)
     except BinaryError:
         raise
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         raise BinaryError("файл повреждён или в непривычном формате (%s)" % type(exc).__name__) from exc
 
 
@@ -792,7 +792,7 @@ def ppt_slides(raw):
     ole = _ole(raw)
     try:
         if not ole.exists("PowerPoint Document"):
-            raise BinaryError("в файле нет потока PowerPoint Document")
+            raise BinaryError("в файле нет потока слайдов .ppt")
         if ole.exists("EncryptedSummary"):
             raise BinaryError("презентация зашифрована паролем")
         data = ole.openstream("PowerPoint Document").read()

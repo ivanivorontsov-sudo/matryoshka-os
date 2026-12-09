@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Иван Воронцов. SPDX-License-Identifier: GPL-3.0-only
-"""Постраничная вёрстка «Письма» как в Word.
+"""Постраничная вёрстка «Письма».
 
 Движок читает WordprocessingML напрямую и раскладывает документ по страницам:
 поля и размер страницы каждого раздела, разрывы страниц, колонок и разделов
@@ -47,7 +47,7 @@ def ensure_qt():
         _APP = QApplication([])
     if _MEASURE is None:
         img = QImage(8, 8, QImage.Format.Format_ARGB32)
-        img.setDotsPerMeterX(2835)  # 72 dpi
+        img.setDotsPerMeterX(2835)
         img.setDotsPerMeterY(2835)
         _MEASURE = img
     return _MEASURE
@@ -288,7 +288,6 @@ class Engine:
             pass
         self.pages = []
 
-    # --- части пакета ---------------------------------------------------
     def rels(self, part):
         if part in self._rels:
             return self._rels[part]
@@ -324,7 +323,6 @@ class Engine:
             return None, None
         return name, self.doc.opc.get(name)
 
-    # --- абзац ----------------------------------------------------------
     def prepare(self, p, part="word/document.xml", table_style=None, extra_rpr=None, cond=None):
         pp = PPara()
         pp.el = p
@@ -655,7 +653,6 @@ class Engine:
         info["part"] = pp.part
         pp.anchors.append(info)
 
-    # --- строки ---------------------------------------------------------
     def next_tab(self, pp, x, first):
         props = pp.props
         for pos, kind, leader in props["tabs"]:
@@ -836,7 +833,6 @@ class Engine:
                         f.w += per
                         shift += per
 
-    # --- плавающие объекты ---------------------------------------------
     def place_anchor(self, page, info, sect, col_x, col_w, para_y):
         bw = sect.body_width
         rel, off, align = info["posH"]
@@ -910,7 +906,6 @@ class Engine:
             return best[0], best[1] - best[0], y
         return cx, cw, y
 
-    # --- раскладка без страниц (ячейки, колонтитулы, сноски, надписи) ----
     def layout_free(self, elements, width, part, table_style=None, cond=None, extra=None):
         """Элементы с координатами от (0, 0) и общая высота."""
         items = []
@@ -986,7 +981,6 @@ class Engine:
                 off = bd["space"] if side == "bottom" else -bd["space"]
                 items.append(Box("hline", left, yy + off, span, 0, color=bd["color"], width=bd["width"], style=bd["style"]))
 
-    # --- сноски и колонтитулы -------------------------------------------
     def note_layout(self, nid, width, kind="footnote"):
         key = (kind, nid, round(width, 1))
         if key in self._note_cache:
@@ -1053,9 +1047,6 @@ class Engine:
         return self.pages
 
 
-# ---------------------------------------------------------------------------
-# Таблицы
-# ---------------------------------------------------------------------------
 
 def _cells(tr):
     out = []
@@ -1172,7 +1163,6 @@ class TableLayout:
             want = avail
         if abs(want - total) > 0.5 and total > 0:
             grid = [g * want / total for g in grid]
-        # Жёсткая сетка: ширины столбцов не зависят от содержимого (см. wtables).
         self.grid = grid
         self.width = sum(grid)
         if self.jc == "center":
@@ -1232,7 +1222,7 @@ class TableLayout:
                         self.rows[end]["h"] += cell["h"] - span_h
 
     def _autofit(self, rows_el, grid, total, natural=False):
-        """Ширина столбцов по содержимому, как «Автоподбор» Word."""
+        """Ширина столбцов по содержимому, как автоподбор."""
         eng = self.engine
         backup = {k: dict(v) for k, v in eng.styles.numbering.counters.items()}
         n = len(grid)
@@ -1394,9 +1384,6 @@ class TableLayout:
         return out
 
 
-# ---------------------------------------------------------------------------
-# Разбиение на страницы
-# ---------------------------------------------------------------------------
 
 class Paginator:
     def __init__(self, engine):
@@ -1417,7 +1404,6 @@ class Paginator:
         self.prev_after = 0.0
         self.prev_style = None
 
-    # --- страницы и колонки --------------------------------------------
     def close_region(self):
         if self.page is None or self.sect is None:
             return
@@ -1486,7 +1472,6 @@ class Paginator:
         else:
             self.new_page()
 
-    # --- обход документа ------------------------------------------------
     def run(self):
         body = self.doc.body()
         blocks = []
@@ -1514,7 +1499,6 @@ class Paginator:
                     cur = []
         last = Section(body.find(w("sectPr")), len(chunks), prev)
         chunks.append((last, cur))
-        # тип разрыва хранится в sectPr следующего раздела
         for k, (sect, elements) in enumerate(chunks):
             if k == 0:
                 self.new_page(sect)
@@ -1628,7 +1612,6 @@ class Paginator:
         self.region_max = max_y
         self.col = 0
 
-    # --- абзац ----------------------------------------------------------
     def paragraph(self, el, nxt):
         eng = self.engine
         pp = eng.prepare(el)
@@ -1768,7 +1751,6 @@ class Paginator:
         eng.styles.numbering.counters = backup
         return pp.props["before"] + (line.h if line else 12.0)
 
-    # --- сноски ---------------------------------------------------------
     def notes_height_for(self, line):
         extra = 0.0
         for f in line.frags:
@@ -1808,7 +1790,6 @@ class Paginator:
                 self.page.items.append(c)
                 self.y += it.h if isinstance(it, Line) else 0
 
-    # --- таблица --------------------------------------------------------
     def table(self, tbl):
         eng = self.engine
         if not self.at_top():

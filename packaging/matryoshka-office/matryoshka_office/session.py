@@ -10,9 +10,10 @@ from .deck import Deck
 from .letter import Letter
 
 SYSTEM = """Ты — редактор офисного пакета «Матрёшка». Отвечай по-русски.
-Меняй документ только инструментами. Отвечай одним JSON без текста вокруг:
-{"say": "что сказать человеку", "actions": [{"tool": "имя", "args": {}}]}
-Если править нечего, actions пустой. Не выдумывай инструменты. Текущий документ:
+Меняй документ только инструментами из списка. Ответ — ровно один JSON-объект, один раз, без markdown и без текста до или после:
+{"say": "коротко, что сделано", "actions": [{"tool": "имя_инструмента", "args": {"index": 0, "text": "..."}}]}
+Пример: {"say": "Заголовок стал жирным.", "actions": [{"tool": "set_font", "args": {"index": 0, "bold": true}}]}
+Если править нечего, actions пустой. Не выдумывай инструменты и аргументы. Текущий документ:
 %s
 Инструменты:
 %s
@@ -56,45 +57,64 @@ class Session:
         return result
 
     def apply_reply(self, text, confirm=None):
-        data = ai.parse_reply(text)
+        kind = getattr(self.doc, "kind", None)
+        data = ai.parse_reply(text, kind=kind, strict=False)
         actions = data.get("actions") or []
         if actions:
             self.snapshot()
         results = []
+        applied = 0
+        problems = []
         for action in actions:
             tool, args = action.get("tool"), action.get("args") or {}
             if tool in tools.CONFIRM and confirm is not None and not confirm(tool, args):
-                results.append({"tool": tool, "result": "отменено пользователем"})
+                results.append({"tool": tool, "result": "отменено пользователем", "ok": False})
+                problems.append("%s: отменено вами" % tool)
                 continue
             try:
                 result = tools.apply(self.doc, tool, args)
+                ok = True
+                applied += 1
             except Exception as exc:
-                result = "ошибка: %s" % exc
-            results.append({"tool": tool, "result": result})
+                result = "ошибка: %s" % (exc if not isinstance(exc, KeyError) else "нет аргумента %s" % exc)
+                ok = False
+                problems.append("%s: %s" % (tool, result))
+            results.append({"tool": tool, "result": result, "ok": ok})
             self.log.append((tool, args, result))
+        for item in data.get("skipped") or []:
+            results.append({"tool": item["tool"], "result": "пропущено: " + item["reason"], "ok": False})
+            problems.append(item["reason"])
+        if actions and not applied and self.undo_stack:
+            self.undo_stack.pop()
+        self.last_apply = {"applied": applied, "problems": problems, "plain": bool(data.get("plain")),
+                           "say": data.get("say") or "", "asked": len(actions) + len(data.get("skipped") or [])}
         return data.get("say") or "", results
 
     def messages(self, prompt):
         return [
-            {"role": "system", "content": SYSTEM % (json.dumps(self.doc.structure(), ensure_ascii=False, default=str)[:12000], tools.catalog())},
+            {"role": "system", "content": SYSTEM % (json.dumps(self.doc.structure(), ensure_ascii=False, default=str)[:12000], tools.catalog(getattr(self.doc, "kind", None)))},
             {"role": "user", "content": prompt},
         ]
 
-    def complete(self, prompt, prov=None, cancel=None, timeout=45):
-        prov = prov or ai.provider()
+    def complete(self, prompt, prov=None, cancel=None, timeout=45, settings=None, on_switch=None):
+        settings = settings or ai.load_settings()
+        prov = prov or ai.provider(settings)
         messages = self.messages(prompt)
         reply = None
-        for _ in range(3):
+        self.answered_by = prov
+        for _ in range(2):
             if cancel is not None and cancel.is_set():
                 raise ai.Cancelled("запрос отменён")
-            reply = ai.chat(messages, prov, timeout=timeout, cancel=cancel)
+            reply, used = ai.chat_any(messages, prov, settings=settings, timeout=timeout, cancel=cancel, on_switch=on_switch)
+            self.answered_by = used
+            prov = used
             try:
-                ai.parse_reply(reply)
+                ai.parse_reply(reply, kind=getattr(self.doc, "kind", None), strict=True)
                 return reply
             except Exception as exc:
                 messages.append({"role": "assistant", "content": reply})
-                messages.append({"role": "user", "content": "Ошибка формата: %s. Ответь строго одним JSON." % exc})
-        raise RuntimeError("модель не вернула понятный JSON: %s" % (reply or ""))
+                messages.append({"role": "user", "content": "Ошибка формата: %s. Ответь строго одним JSON-объектом с полями say и actions." % exc})
+        return reply
 
     def ask(self, prompt, prov=None, confirm=None, cancel=None, timeout=45):
         reply = self.complete(prompt, prov=prov, cancel=cancel, timeout=timeout)

@@ -18,7 +18,7 @@ command -v makensis >/dev/null || { echo "нужен пакет nsis (makensis)"
 WHEELS="$WIN/wheels"
 rm -rf "$WHEELS"
 mkdir -p "$WHEELS"
-PKGS="PyQt6 PyQt6-Qt6 PyQt6-sip python-docx openpyxl python-pptx==1.0.2 XlsxWriter==3.3.1 lxml formulas==1.3.4 schedula==1.6.15 numpy scipy numpy-financial==1.0.0 Pillow reportlab olefile xlrd xlwt oletools==0.60.2 pyparsing pcodedmp==1.2.6 colorclass==2.2.2 msoffcrypto-tool==6.1.0 cryptography cffi pycparser python-dateutil regex tqdm et-xmlfile typing_extensions defusedxml six chardet charset-normalizer pytz tzdata colorama click easygui"
+PKGS="PyQt6 PyQt6-Qt6 PyQt6-sip certifi python-docx openpyxl python-pptx==1.0.2 XlsxWriter==3.3.1 lxml formulas==1.3.4 schedula==1.6.15 numpy scipy numpy-financial==1.0.0 Pillow reportlab olefile xlrd xlwt oletools==0.60.2 pyparsing pcodedmp==1.2.6 colorclass==2.2.2 msoffcrypto-tool==6.1.0 cryptography cffi pycparser python-dateutil regex tqdm et-xmlfile typing_extensions defusedxml six chardet charset-normalizer pytz tzdata colorama click easygui"
 "$PIP" download --dest "$WHEELS" --platform win_amd64 --python-version 312 --implementation cp --abi cp312 --only-binary=:all: $PKGS
 "$PIP" wheel odfpy -w "$WHEELS"
 LIST=$(WHEELS="$WHEELS" "$PY" - <<'PY'
@@ -45,7 +45,6 @@ if [ ! -f "$LICENSE" ]; then
   LICENSE="$HERE/../../../../LICENSE"
 fi
 cp "$LICENSE" "$WIN/LICENSE"
-# installer.cfg.in has WHEELS and VERSION placeholders
 "$PY" - "$WIN/installer.cfg.in" "$WIN/installer.cfg" "$VER" "$LIST" <<'PY'
 import sys
 src, dst, ver, lst = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]

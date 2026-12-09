@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Иван Воронцов. SPDX-License-Identifier: GPL-3.0-only
-"""«Таблицы»: вставка/удаление строк и столбцов как в Excel, сортировка, замена, ряды.
+"""«Таблицы»: вставка/удаление строк и столбцов, сортировка, замена, ряды.
 Каждая проверка заканчивается круговым сохранением и пересчётом формул."""
 
 import io
@@ -53,7 +53,7 @@ def sample():
 
 def reopen(book):
     raw = book.save_bytes()
-    load_workbook(io.BytesIO(raw))  # эталон открывает
+    load_workbook(io.BytesIO(raw))
     again = Book.from_bytes(raw)
     again.evaluate()
     return again
@@ -63,7 +63,7 @@ class Refs(unittest.TestCase):
     def test_shift_area(self):
         self.assertEqual(S.shift_area("A5", "row", 3, 2), "A7")
         self.assertEqual(S.shift_area("$A$5:$B$9", "row", 6, 1), "$A$5:$B$10")
-        self.assertEqual(S.shift_area("A2:A4", "row", 5, 1), "A2:A4")  # сразу под диапазоном — не растёт
+        self.assertEqual(S.shift_area("A2:A4", "row", 5, 1), "A2:A4")
         self.assertEqual(S.shift_area("A:A", "row", 1, 3), "A:A")
         self.assertEqual(S.shift_area("C1", "col", 2, 1), "D1")
         self.assertEqual(S.shift_area("A3", "row", 3, 1, delete=True), "#REF!")
@@ -82,12 +82,12 @@ class RowsCols(unittest.TestCase):
     def test_insert_row_inside_table(self):
         b = sample()
         b.evaluate()
-        self.assertEqual(b.display("D5"), 700)  # 100·2 + 300·1 + 50·4
+        self.assertEqual(b.display("D5"), 700)
         b.insert_rows(3, 1)
         b.set_range("A3", [["Мёд", 200, 1, "=B3*C3"]])
         ws = b.sheet()
-        self.assertEqual(ws["D6"].value, "=SUM(D2:D5)")  # итог расширился
-        self.assertEqual(ws["D4"].value, "=B4*C4")       # сдвинутая строка ссылается на себя
+        self.assertEqual(ws["D6"].value, "=SUM(D2:D5)")
+        self.assertEqual(ws["D4"].value, "=B4*C4")
         self.assertIn("A7:B7", [str(m) for m in ws.merged_cells.ranges])
         self.assertEqual(ws.auto_filter.ref, "A1:D5")
         self.assertEqual(ws.row_dimensions[6].height, 30)
@@ -104,13 +104,13 @@ class RowsCols(unittest.TestCase):
 
     def test_delete_row_and_ref_errors(self):
         b = sample()
-        b.delete_rows(3, 1)  # «Кофе»
+        b.delete_rows(3, 1)
         ws = b.sheet()
         self.assertEqual(ws["D4"].value, "=SUM(D2:D3)")
         self.assertEqual(ws["A3"].value, "Сахар")
         self.assertEqual(ws["D3"].value, "=B3*C3")
         again = reopen(b)
-        self.assertEqual(again.display("D4"), 400)  # 200 + 200
+        self.assertEqual(again.display("D4"), 400)
         b.set_formula("F1", "=A2")
         b.delete_rows(2, 1)
         self.assertEqual(b.sheet()["F1"].value, "=#REF!")
@@ -146,7 +146,7 @@ class SortFill(unittest.TestCase):
         b = sample()
         b.sort_range("A1:D4", "D", descending=True)
         ws = b.sheet()
-        self.assertEqual([ws.cell(r, 1).value for r in range(2, 5)], ["Кофе", "Чай", "Сахар"])  # равные 200 — в прежнем порядке
+        self.assertEqual([ws.cell(r, 1).value for r in range(2, 5)], ["Кофе", "Чай", "Сахар"])
         self.assertEqual([ws.cell(r, 4).value for r in range(2, 5)], ["=B2*C2", "=B3*C3", "=B4*C4"])
         again = reopen(b)
         self.assertEqual([again.display("D%d" % r) for r in range(2, 5)], [300, 200, 200])
@@ -158,7 +158,7 @@ class SortFill(unittest.TestCase):
         b.set_range("A1", [["k"], ["яблоко"], [5], [None], ["Ёж"], [1.5], ["ель"]])
         b.sort_range("A1:A7", "A")
         ws = b.sheet()
-        self.assertEqual([ws.cell(r, 1).value for r in range(2, 8)], [1.5, 5, "Ёж", "ель", "яблоко", None])  # ё = е: «еж» < «ель»
+        self.assertEqual([ws.cell(r, 1).value for r in range(2, 8)], [1.5, 5, "Ёж", "ель", "яблоко", None])
 
     def test_fill_and_replace(self):
         b = Book.new()
@@ -209,14 +209,14 @@ class View(unittest.TestCase):
         view = win.view
         grid = view.grids["Продажи"]
         m = grid.model()
-        self.assertGreaterEqual(m.rowCount(), 160)  # раньше показывалось не больше 40 строк
+        self.assertGreaterEqual(m.rowCount(), 160)
         self.assertEqual(m.data(m.index(1, 1)), "100,00 ₽")
-        self.assertEqual(m.data(m.index(4, 3)), "700")  # формула показана значением
-        fill = m.data(m.index(2, 3), Qt.ItemDataRole.BackgroundRole)  # 300 > 700/3 — правило срабатывает
+        self.assertEqual(m.data(m.index(4, 3)), "700")
+        fill = m.data(m.index(2, 3), Qt.ItemDataRole.BackgroundRole)
         self.assertIsNotNone(fill)
         self.assertEqual(fill.color().name().upper(), "#FFC94A")
-        self.assertIsNone(m.data(m.index(1, 3), Qt.ItemDataRole.BackgroundRole))  # 200 < 233
-        self.assertGreater(view.chart_host.count(), 0)  # диаграмма нарисована своим движком
+        self.assertIsNone(m.data(m.index(1, 3), Qt.ItemDataRole.BackgroundRole))
+        self.assertGreater(view.chart_host.count(), 0)
         captured = {}
         old = QMenu.exec
         QMenu.exec = lambda menu, *a: captured.setdefault("m", menu)
@@ -224,7 +224,7 @@ class View(unittest.TestCase):
             grid.selectRow(2)
             from PyQt6.QtCore import QPoint
             vh = grid.verticalHeader()
-            grid._header_menu(vh, "row", QPoint(3, vh.sectionViewportPosition(2) + 2))  # строка 3
+            grid._header_menu(vh, "row", QPoint(3, vh.sectionViewportPosition(2) + 2))
         finally:
             QMenu.exec = old
         act = next(a for a in captured["m"].actions() if a.text().startswith("Вставить строки выше"))
@@ -242,11 +242,11 @@ class Strict(unittest.TestCase):
         path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "corpus", "SimpleStrict.xlsx")
         raw = open(path, "rb").read()
         plain = load_workbook(io.BytesIO(raw))
-        self.assertEqual(sum(1 for ws in plain.worksheets for _ in ws._cells), 0)  # openpyxl видит пустую книгу
+        self.assertEqual(sum(1 for ws in plain.worksheets for _ in ws._cells), 0)
         b = Book.from_bytes(raw)
         cells = sum(len(ws._cells) for ws in b.wb.worksheets)
         self.assertGreater(cells, 0)
-        self.assertEqual(b.save_bytes(), raw)  # без правок — байт в байт
+        self.assertEqual(b.save_bytes(), raw)
         b.set_cell("Z1", "правка")
         again = Book.from_bytes(b.save_bytes())
         self.assertEqual(sum(len(ws._cells) for ws in again.wb.worksheets), cells + 1)

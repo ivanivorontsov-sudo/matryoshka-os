@@ -307,7 +307,6 @@ def parse(xml, resolver=None):
             s.labels = p.labels or (sdl is not None and _val(sdl, "showVal", "0") in ("1", "true"))
             p.series.append(s)
         ch.plots.append(p)
-    # оси: заголовки, границы, формат
     for ax in axes.values():
         local = etree.QName(ax).localname
         t = ax.find(_c("title"))
@@ -339,7 +338,6 @@ def from_openpyxl(chart, resolver=None):
     return parse(tostring(tree), resolver)
 
 
-# --- отрисовка -------------------------------------------------------------
 
 def nice_ticks(lo, hi, target=6):
     if lo == hi:
@@ -418,7 +416,6 @@ def paint(qp, rect, chart, background="#FFFFFF", font_family=None, dark=False):
         inner.setTop(inner.top() + th)
     qp.setFont(f_small)
     fm = qp.fontMetrics()
-    # легенда
     entries = _legend_entries(chart)
     if chart.legend and entries:
         lh = fm.height() * 1.2
@@ -587,7 +584,6 @@ def _paint_axes_chart(qp, r, chart, ink, grid_c, fm):
     if secondary:
         slo, shi = _value_range(chart, secondary)
         sec_ticks = nice_ticks(slo, shi, len(ticks) - 1)
-    # категории
     cats = []
     for p in primary:
         for s in p.series:
@@ -620,7 +616,6 @@ def _paint_axes_chart(qp, r, chart, ink, grid_c, fm):
             return plot.left() + (v - a) / sp * plot.width()
         return plot.bottom() - (v - a) / sp * plot.height()
 
-    # сетка и подписи значений
     qp.setFont(qp.font())
     for t, text in zip(ticks, tick_labels):
         pos = vpos(t)
@@ -639,14 +634,12 @@ def _paint_axes_chart(qp, r, chart, ink, grid_c, fm):
         for t in sec_ticks:
             pos = vpos(t, sec_ticks[0], sec_ticks[-1])
             qp.drawText(QRectF(plot.right() + 4, pos - fm.height() / 2, 80, fm.height()), Qt.AlignmentFlag.AlignVCenter, _label(t))
-    # ось
     qp.setPen(QPen(QColor("#8C8C8C"), 1))
     zero = vpos(max(lo, min(hi, 0.0)))
     if horizontal:
         qp.drawLine(QPointF(zero, plot.top()), QPointF(zero, plot.bottom()))
     else:
         qp.drawLine(QPointF(plot.left(), zero), QPointF(plot.right(), zero))
-    # точечная: числовая ось X
     xlo = xhi = None
     if xy:
         xs = [x for p in primary for s in p.series for x in (s.xvals or range(1, len(s.vals) + 1)) if x is not None]
@@ -659,7 +652,6 @@ def _paint_axes_chart(qp, r, chart, ink, grid_c, fm):
             qp.setPen(ink)
             qp.drawText(QRectF(x - 40, plot.bottom() + 2, 80, fm.height()), Qt.AlignmentFlag.AlignHCenter, _label(t))
     else:
-        # подписи категорий
         band = (plot.height() if horizontal else plot.width()) / n
         step = max(1, int(math.ceil((fm.horizontalAdvance("0000000") if not horizontal else fm.height()) / max(band, 1))))
         for i, cat in enumerate(cats[:n]):
@@ -674,7 +666,6 @@ def _paint_axes_chart(qp, r, chart, ink, grid_c, fm):
                 x = plot.left() + band * (i + 0.5)
                 qp.drawText(QRectF(x - band * step / 2, plot.bottom() + 3, band * step, fm.height()),
                             Qt.AlignmentFlag.AlignHCenter, fm.elidedText(str(cat), Qt.TextElideMode.ElideRight, int(band * step)))
-    # заголовки осей
     qp.setPen(ink)
     if chart.x_title:
         qp.drawText(QRectF(plot.left(), r.bottom() - fm.height() * 1.2, plot.width(), fm.height() * 1.2), Qt.AlignmentFlag.AlignCenter, chart.x_title)
@@ -684,7 +675,6 @@ def _paint_axes_chart(qp, r, chart, ink, grid_c, fm):
         qp.rotate(-90)
         qp.drawText(QRectF(-plot.height() / 2, -fm.height() / 2, plot.height(), fm.height()), Qt.AlignmentFlag.AlignCenter, chart.y_title)
         qp.restore()
-    # ряды
     si_base = 0
     qp.setClipRect(plot.adjusted(-6, -6, 6, 6))
     for p in chart.plots:

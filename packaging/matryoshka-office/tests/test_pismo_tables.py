@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Иван Воронцов. SPDX-License-Identifier: GPL-3.0-only
-"""Таблицы «Письма»: строки, столбцы, разбиение, сортировка, формулы, текст↔таблица, из Excel.
+"""Таблицы «Письма»: строки, столбцы, разбиение, сортировка, формулы, текст↔таблица, из книги .xlsx.
 После каждой правки: сетка цела, таблица жёсткая (fixed + tblGrid + tcW), файл открывается
 заново — нашим кодом и независимо python-docx."""
 
@@ -36,7 +36,7 @@ def roundtrip(case, letter):
     again = Letter.from_bytes(raw)
     for tbl in again.tables():
         check_grid(case, tbl)
-    d = docx.Document(io.BytesIO(raw))  # независимый читатель
+    d = docx.Document(io.BytesIO(raw))
     case.assertEqual(len(d.tables), len(again.tables()))
     return again, d
 
@@ -50,17 +50,17 @@ def new_table(data):
 class RowsColumns(unittest.TestCase):
     def test_insert_delete_rows_keep_merges(self):
         L = new_table([["a", "b", "c"], ["1", "2", "3"], ["4", "5", "6"], ["7", "8", "9"]])
-        L.merge_cells(0, 1, 0, 2, 0)  # столбец 0, строки 1–2 вертикально
-        T.insert_row(L, 0, 1, "below")  # внутрь объединения
+        L.merge_cells(0, 1, 0, 2, 0)
+        T.insert_row(L, 0, 1, "below")
         tbl = L.tables()[0]
         check_grid(self, tbl)
         d = T.describe(L, 0)
         self.assertEqual(d["rows"], 5)
-        self.assertIn([1, 0, 3, 0], d["merges"])  # объединение выросло до 3 строк
-        T.delete_row(L, 0, 1)  # строка с началом объединения
+        self.assertIn([1, 0, 3, 0], d["merges"])
+        T.delete_row(L, 0, 1)
         d = T.describe(L, 0)
         self.assertIn([1, 0, 2, 0], d["merges"])
-        self.assertEqual(d["cells"][1][0], "1")  # текст начала переехал вниз
+        self.assertEqual(d["cells"][1][0], "1")
         T.insert_row(L, 0, 0, "above", count=2)
         self.assertEqual(T.describe(L, 0)["rows"], 6)
         again, d2 = roundtrip(self, L)
@@ -68,16 +68,16 @@ class RowsColumns(unittest.TestCase):
 
     def test_insert_delete_columns_spans_and_width(self):
         L = new_table([["a", "b", "c"], ["1", "2", "3"]])
-        L.merge_cells(0, 0, 0, 0, 1)  # шапка a+b
+        L.merge_cells(0, 0, 0, 0, 1)
         before = sum(T.widths(L.tables()[0]))
-        T.insert_column(L, 0, 0, "right")  # внутрь объединения шапки
+        T.insert_column(L, 0, 0, "right")
         tbl = L.tables()[0]
         check_grid(self, tbl)
         d = T.describe(L, 0)
         self.assertEqual(d["cols"], 4)
-        self.assertIn([0, 0, 0, 2], d["merges"])  # шапка теперь на 3 столбца
+        self.assertIn([0, 0, 0, 2], d["merges"])
         self.assertEqual(d["cells"][1], ["1", "", "2", "3"])
-        self.assertAlmostEqual(sum(T.widths(tbl)), before, delta=8)  # ширина по полосе набора сохранена
+        self.assertAlmostEqual(sum(T.widths(tbl)), before, delta=8)
         T.insert_column(L, 0, 3, "right", width_mm=20, keep_width=False)
         self.assertEqual(T.describe(L, 0)["cols"], 5)
         T.delete_column(L, 0, 1, count=2)
@@ -93,10 +93,10 @@ class RowsColumns(unittest.TestCase):
         check_grid(self, tbl)
         d = T.describe(L, 0)
         self.assertEqual(d["rows"], 3)
-        self.assertEqual(d["cols"], 4)  # 3 части в первом столбце + второй
+        self.assertEqual(d["cols"], 4)
         self.assertEqual(d["cells"][0][0], "a")
-        self.assertIn([0, 3, 1, 3], d["merges"])  # «b» растянулась на обе новые строки
-        self.assertIn([2, 0, 2, 2], d["merges"])  # «c» осталась одной ячейкой шириной в 3 столбца сетки
+        self.assertIn([0, 3, 1, 3], d["merges"])
+        self.assertIn([2, 0, 2, 2], d["merges"])
         L.merge_cells(0, 0, 0, 1, 2)
         T.unmerge(L, 0, 0, 0)
         self.assertNotIn([0, 0, 1, 2], T.describe(L, 0)["merges"])
@@ -105,8 +105,8 @@ class RowsColumns(unittest.TestCase):
 
     def test_merge_collects_text_and_expands(self):
         L = new_table([["a", "b", "c"], ["d", "e", "f"], ["g", "h", "i"]])
-        T.merge(L, 0, 0, 1, 0, 2)          # b+c
-        T.merge(L, 0, 0, 0, 1, 1)          # задевает b+c → расширяется до 0,0–1,2
+        T.merge(L, 0, 0, 1, 0, 2)
+        T.merge(L, 0, 0, 0, 1, 1)
         d = T.describe(L, 0)
         self.assertIn([0, 0, 1, 2], d["merges"])
         self.assertEqual(d["cells"][0][0], "a\nb\nc\nd\ne\nf")
@@ -139,14 +139,12 @@ class FormulasSort(unittest.TestCase):
         self.assertEqual(m[1][3], "2\u00a0401,00")
         self.assertEqual(m[3][3], "4\u00a0951,00")
         self.assertEqual(m[3][2], "5")
-        # после правки числа — пересчёт
         L.set_cell(0, 2, 2, "4")
         T.update_formulas(L, 0)
         self.assertEqual(T.describe(L, 0)["cells"][3][3], "5\u00a0801,00")
         raw = L.save_bytes()
         self.assertIn(b'w:instr=" =SUM(ABOVE) \\# &quot;# ##0,00&quot; "', _doc(raw))
         again, d = roundtrip(self, L)
-        # python-docx не читает текст внутри w:fldSimple, поэтому берём все w:t ячейки
         self.assertEqual("".join(t.text or "" for t in d.tables[0].cell(3, 3)._tc.iter(w("t"))), "5\u00a0801,00")
         fs = T.formulas(again, 0)
         self.assertEqual([f["formula"] for f in fs], ["=B2*C2", "=B3*C3", "=СУММ(C2:C3)", "=SUM(ABOVE)"])
@@ -171,7 +169,7 @@ class FormulasSort(unittest.TestCase):
         T.sort_rows(L, 0, 2, descending=True)
         self.assertEqual([r[0] for r in T.describe(L, 0)["cells"][1:]], ["Ёжик", "анна", "Елена", "Борис"])
         T.sort_rows(L, 0, 0)
-        self.assertEqual([r[0] for r in T.describe(L, 0)["cells"][1:]], ["анна", "Борис", "Ёжик", "Елена"])  # ё = е: «ёж» < «ел»
+        self.assertEqual([r[0] for r in T.describe(L, 0)["cells"][1:]], ["анна", "Борис", "Ёжик", "Елена"])
         roundtrip(self, L)
 
 
@@ -303,7 +301,7 @@ class Ui(unittest.TestCase):
             canvas.caret = (T.grid(L.tables()[0])[0][2].tc.find(w("p")), "word/document.xml", 0)
             run("Удалить", "Столбцы")
             self.assertEqual(T.describe(L, 0)["cols"], 2)
-            if canvas.caret is not None:  # курсор не остался в удалённом столбце
+            if canvas.caret is not None:
                 self.assertIs(canvas.caret[0].getroottree().getroot(), L.xml("word/document.xml"))
             self.assertEqual([r[1] for r in T.describe(L, 0)["cells"]], ["Сумма", "20", "10", ""])
             win.session.undo()
@@ -327,7 +325,6 @@ class Fixes(unittest.TestCase):
         self.assertEqual(sum(1 for p in L.paragraphs() if _instr(p).strip().startswith("TOC")), 1)
         self.assertEqual(sum(1 for p in L.paragraphs() if "HYPERLINK" in _instr(p)), 2)
         self.assertNotIn(b"w:matryoshka", _doc(L.save_bytes()))
-        # файл прежней версии с меткой w:matryoshka чистится при сохранении
         from lxml import etree
         p = L.paragraphs()[0]
         from matryoshka_office import ooxml
@@ -350,7 +347,7 @@ class Fixes(unittest.TestCase):
         L = Letter.from_bytes(buf.getvalue())
         self.assertNotIn("root:", L.paragraph_text(0))
         L.insert_paragraph(0, "правка")
-        again = Letter.from_bytes(L.save_bytes())  # без DOCTYPE и без висячей ссылки &x;
+        again = Letter.from_bytes(L.save_bytes())
         self.assertEqual(again.paragraph_text(0), "правка")
 
     def test_real_files_corpus(self):

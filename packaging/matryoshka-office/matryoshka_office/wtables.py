@@ -2,7 +2,7 @@
 """Жёсткая сетка таблиц «Письма».
 
 Правило: таблица в DOCX всегда записана с w:tblLayout="fixed", явной w:tblGrid,
-w:tcW у каждой ячейки и полями w:tblCellMar, чтобы в Word она не «расползалась».
+w:tcW у каждой ячейки и полями w:tblCellMar, чтобы в других редакторах она не «расползалась».
 Автоподбор — только явная команда: ширины считаются один раз и сохраняются жёстко.
 """
 
@@ -242,7 +242,7 @@ def fix_all(root):
     for tbl in list(root.iter(w("tbl"))):
         parent = tbl.getparent()
         if parent is not None and parent.tag == w("tc"):
-            continue  # вложенные чинит внешняя
+            continue
         if not is_fixed(tbl) or any(not is_fixed(t) for t in tbl.iter(w("tbl")) if t is not tbl):
             fix_table(tbl)
             changed += 1

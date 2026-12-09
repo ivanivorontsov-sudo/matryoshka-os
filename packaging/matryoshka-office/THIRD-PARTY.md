@@ -8,11 +8,11 @@ LibreOffice не является основой редактора и не вы
 |---|---|---|---|
 | PyQt6 | окна, таблицы, сцена слайдов, диаграммы Qt Charts | GPL-3.0 (привязки) / LGPL-3.0 (Qt) | пакеты Debian `python3-pyqt6`, `python3-pyqt6.qtcharts` |
 | lxml | правка XML OOXML на месте, без переписывания чужих частей | BSD-3-Clause | `python3-lxml` |
-| python-docx | новый документ Word и вставка рисунка (DrawingML) | MIT | `python3-docx` |
-| openpyxl | книга Excel: ячейки, стили, фильтр, условное форматирование, диаграммы, сводные формулы | MIT | `python3-openpyxl` |
+| python-docx | новый документ .docx и вставка рисунка (DrawingML) | MIT | `python3-docx` |
+| openpyxl | книга .xlsx: ячейки, стили, фильтр, условное форматирование, диаграммы, сводные формулы | MIT | `python3-openpyxl` |
 | python-pptx 1.0.2 | слайды, макеты, фигуры, таблицы, заметки | MIT | каталог `vendor` в пакете |
 | XlsxWriter 3.3.1 | зависимость python-pptx | BSD-2-Clause | `vendor` |
-| formulas 1.3.4 | вычисление формул Excel (SUM, IF, VLOOKUP, SUMIF, ROUND и остальные из библиотеки) | EUPL-1.1 или новее. EUPL-1.2 допускает GPL-3.0 как исходящую лицензию | `vendor` |
+| formulas 1.3.4 | вычисление формул .xlsx (SUM, IF, VLOOKUP, SUMIF, ROUND и остальные из библиотеки) | EUPL-1.1 или новее. EUPL-1.2 допускает GPL-3.0 как исходящую лицензию | `vendor` |
 | schedula 1.6.15 | зависимость formulas | EUPL-1.1 или новее | `vendor` |
 | numpy, scipy | массивы и статистика, их требует formulas | BSD-3-Clause | `python3-numpy`, `python3-scipy` |
 | python-dateutil | даты в формулах | Apache-2.0 / BSD | `python3-dateutil` |

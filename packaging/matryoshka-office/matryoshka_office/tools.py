@@ -47,7 +47,7 @@ TOOLS = {
     "set_equation": "заменить формулу номер index: {index, source}",
     "set_header_row": "повторять первую строку таблицы на каждой странице: {table, on?}",
     "set_row_cant_split": "не разрывать строку таблицы между страницами: {table, row, on?}",
-    "document_statistics": "статистика как в Word: слова, знаки с пробелами и без, абзацы, слова со сносками: {selection?} — selection это текст для подсчёта отдельно",
+    "document_statistics": "статистика: слова, знаки с пробелами и без, абзацы, слова со сносками: {selection?} — selection это текст для подсчёта отдельно",
     "remove_blank_pages": "убрать пустые страницы: лишние пустые абзацы и разрывы, абзац после таблицы в конце сжимается: {}",
     "set_page_numbers": "номера страниц: {section?, template?, align?, where?, start?, fmt?} — template вроде «Страница {PAGE} из {NUMPAGES}», where header/footer, fmt decimal/upperRoman/lowerRoman",
     "set_first_page_different": "особый колонтитул первой страницы: {section?, on?}",
@@ -59,7 +59,7 @@ TOOLS = {
     "insert_merge_field": "поле слияния в конец абзаца: {paragraph, name}",
     "mail_merge": "слияние с xlsx/csv: {data, output?, per_file?, name_field?} — без output возвращает число записей и поля",
     "set_sheet_cell": "ячейка листа: {addr, value, sheet?}",
-    "set_formula": "формула Excel: {addr, formula, sheet?}",
+    "set_formula": "формула .xlsx: {addr, formula, sheet?}",
     "set_range": "прямоугольник значений: {addr, rows, sheet?}",
     "format_cell": "формат ячейки: {addr, sheet?, name?, size?, bold?, italic?, color?, fill?, number_format?, align?, border?}",
     "merge_range": "объединить диапазон листа: {range, sheet?}",
@@ -104,8 +104,29 @@ TOOLS = {
 CONFIRM = {"run_macro", "delete_paragraph", "delete_sheet", "delete_slide", "replace_in_part", "accept_changes", "reject_changes"}
 
 
-def catalog():
-    return "\n".join("- %s: %s" % item for item in TOOLS.items())
+BOOK_TOOLS = {"set_sheet_cell", "set_formula", "set_range", "format_cell", "merge_range", "add_sheet", "rename_sheet",
+              "delete_sheet", "set_column_width", "set_row_height", "freeze_panes", "auto_filter", "conditional_format",
+              "add_chart", "create_pivot", "add_validation", "evaluate"}
+DECK_TOOLS = {"add_slide", "set_slide_title", "set_slide_body", "set_notes", "add_slide_shape", "set_shape_text",
+              "set_slide_font", "add_slide_table", "add_slide_picture", "set_transition", "add_animation", "set_theme",
+              "delete_slide", "duplicate_slide", "move_slide", "slide_table_rows", "slide_table_cols"}
+COMMON_TOOLS = {"structure", "set_macro", "run_macro", "translate_vba", "extract_vba", "list_parts", "read_part", "replace_in_part"}
+
+
+def for_kind(kind=None):
+    if kind is None:
+        return dict(TOOLS)
+    if kind == "book":
+        keep = BOOK_TOOLS | COMMON_TOOLS
+    elif kind == "deck":
+        keep = DECK_TOOLS | COMMON_TOOLS
+    else:
+        keep = set(TOOLS) - BOOK_TOOLS - DECK_TOOLS
+    return {k: v for k, v in TOOLS.items() if k in keep}
+
+
+def catalog(kind=None):
+    return "\n".join("- %s: %s" % item for item in for_kind(kind).items())
 
 
 def apply(doc, tool, args):
@@ -135,7 +156,6 @@ def _letter(name):
 
 
 def _args(name, args):
-    # Позиционные вызовы собраны явно ниже. Эта заглушка не используется.
     return args
 
 
@@ -723,7 +743,6 @@ _DISPATCH = {
 }
 
 
-# ---------------------------------------------------------------- таблицы «Письма» по сетке (wtabedit)
 
 def _tab(fn_name, rename=None):
     """Инструмент над wtabedit: аргументы по именам, rename переводит короткие имена нейросети."""
@@ -750,12 +769,12 @@ _TABLE_TOOLS = {
     "table_distribute_columns": ("distribute_columns", None, "выровнять ширину столбцов: {table, first?, last?}"),
     "table_distribute_rows": ("distribute_rows", None, "выровнять высоту строк: {table, height_mm?}"),
     "table_row_height": ("set_row_height", None, "высота строки: {table, row, height_mm, rule?} — rule atLeast/exact"),
-    "table_formula": ("set_cell_formula", None, "формула ячейки (поле Word, считается сразу): {table, row, col, formula, fmt?} — =SUM(ABOVE), =B2*C2, =AVERAGE(LEFT), =СУММ(B2:B9); fmt «# ##0,00», «0%»"),
+    "table_formula": ("set_cell_formula", None, "формула ячейки (поле .docx, считается сразу): {table, row, col, formula, fmt?} — =SUM(ABOVE), =B2*C2, =AVERAGE(LEFT), =СУММ(B2:B9); fmt «# ##0,00», «0%»"),
     "table_update_formulas": ("update_formulas", None, "пересчитать формулы таблиц: {table?}"),
     "table_sort": ("sort_rows", None, "сортировать строки: {table, col, descending?, header?, kind?} — числа, даты и русский текст распознаются сами"),
     "text_to_table": ("text_to_table", None, "абзацы в таблицу: {first, last, sep?} — sep «\\t», «;», «,», «|»"),
     "table_to_text": ("table_to_text", None, "таблицу в текст: {table, sep?}"),
-    "table_from_sheet": ("table_from_sheet", None, "вставить диапазон книги Excel таблицей: {after, path, ref?, sheet?, keep_formatting?}"),
+    "table_from_sheet": ("table_from_sheet", None, "вставить диапазон книги .xlsx таблицей: {after, path, ref?, sheet?, keep_formatting?}"),
     "table_cell_valign": ("set_cell_valign", None, "вертикальное выравнивание: {table, row, col, align, row2?, col2?} — top/center/bottom"),
     "table_cell_align": ("set_cell_align", None, "выравнивание текста ячеек: {table, row, col, align, row2?, col2?}"),
     "table_cell_borders": ("set_cell_borders", None, "границы ячеек: {table, r1, c1, r2?, c2?, edges?, style?, size?, color?} — edges outer/inner/all/none"),
@@ -771,7 +790,6 @@ for _name, (_fn, _ren, _desc) in _TABLE_TOOLS.items():
 CONFIRM |= {"table_delete"}
 
 
-# ---------------------------------------------------------------- строки и столбцы «Таблиц» (sheetops)
 
 def _book(method):
     def run(doc, args):
@@ -782,7 +800,7 @@ def _book(method):
 
 
 _BOOK_TOOLS = {
-    "insert_rows": ("insert_rows", "вставить строки как в Excel (формулы, объединения, условия, имена, диаграммы сдвигаются): {at, count?, sheet?}"),
+    "insert_rows": ("insert_rows", "вставить строки (формулы, объединения, условия, имена, диаграммы сдвигаются): {at, count?, sheet?}"),
     "delete_rows": ("delete_rows", "удалить строки, ссылки на них станут #REF!: {at, count?, sheet?}"),
     "insert_cols": ("insert_cols", "вставить столбцы: {at, count?, sheet?} — at буква или номер"),
     "delete_cols": ("delete_cols", "удалить столбцы: {at, count?, sheet?}"),
@@ -790,7 +808,7 @@ _BOOK_TOOLS = {
     "remove_duplicates": ("remove_duplicates", "удалить повторяющиеся строки, оставить первые: {ref, columns?, header?, sheet?, match_case?}"),
     "audit_formulas": ("audit", "проверка формул: ошибки и где они, битые ссылки, несуществующие листы, несогласованные формулы, медленные формулы: {sheet?}"),
     "analyze_data": ("analyze", "анализ данных на новый лист: {kind: описательная|корреляция|t-тест|anova|регрессия, refs: [\"B1:B20\", …], sheet?, dest?, paired?, equal_var?}; для регрессии первый ref — Y"),
-    "pivot_table": ("pivot_table", "настоящая сводная таблица Excel: {source: \"A1:D100\", rows: \"Регион\", values: [\"Сумма\"] или [[\"Сумма\", \"среднее\"]], cols?, dest?, sheet?, agg?, filters?, group?, calc?}"),
+    "pivot_table": ("pivot_table", "настоящая сводная таблица .xlsx: {source: \"A1:D100\", rows: \"Регион\", values: [\"Сумма\"] или [[\"Сумма\", \"среднее\"]], cols?, dest?, sheet?, agg?, filters?, group?, calc?}"),
     "refresh_pivots": ("refresh_pivots", "пересчитать сводные таблицы по источнику: {sheet?}"),
     "fill_series": ("fill_series", "продолжить ряд (числа, даты, месяцы, «Шаг 1», формулы): {ref, step?, sheet?}"),
     "paste_table": ("paste_table", "умная вставка таблицы из HTML/CSV/TSV: {text, at?, sheet?}"),

@@ -228,7 +228,7 @@ def run(root, layout=False, out=sys.stdout):
             REF["on"] = True
             try:
                 _ref_open(kind, raw)
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 REF["on"] = False
                 ref_err = type(exc).__name__
             t0 = time.time()
@@ -244,7 +244,7 @@ def run(root, layout=False, out=sys.stdout):
                 stats["timeout"] += 1
                 print("ТАЙМАУТ %s: %s" % (name, exc), file=out)
                 continue
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:
                 signal.alarm(0)
                 if "зашифрован" in str(exc) or "повреждён" in str(exc) or "подпись FIB" in str(exc):
                     stats["skip"] += 1

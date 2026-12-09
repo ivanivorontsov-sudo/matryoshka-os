@@ -5,12 +5,12 @@ import tempfile
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import ooxml_validate as V  # noqa: E402
+import ooxml_validate as V
 
-from matryoshka_office import binfmt  # noqa: E402
-from matryoshka_office.deck import Deck  # noqa: E402
-from matryoshka_office.letter import Letter  # noqa: E402
-from matryoshka_office.session import open_path  # noqa: E402
+from matryoshka_office import binfmt
+from matryoshka_office.deck import Deck
+from matryoshka_office.letter import Letter
+from matryoshka_office.session import open_path
 
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "corpus")
 

@@ -1,11 +1,11 @@
 # Copyright (c) 2026 Иван Воронцов. SPDX-License-Identifier: GPL-3.0-only
-"""«Таблицы»: вставка и удаление строк и столбцов так, как это делает Excel.
+"""«Таблицы»: вставка и удаление строк и столбцов со сдвигом ссылок.
 
 openpyxl при insert_rows/delete_rows только двигает ячейки: формулы, объединения,
 условное форматирование, проверки данных, имена, фильтр, умные таблицы, диаграммы,
 высоты строк и ширины столбцов остаются на старых адресах (так написано в его
 документации). Здесь всё это пересчитывается: ссылки сдвигаются, диапазоны растут
-или сжимаются, ссылки на удалённые ячейки превращаются в #REF!, как в Excel.
+или сжимаются, ссылки на удалённые ячейки превращаются в #REF!.
 Плюс сортировка диапазона с переносом формул, поиск/замена и заполнение рядов.
 """
 
@@ -21,7 +21,6 @@ _END = re.compile(r"^(\$?)([A-Za-z]{1,3})?(\$?)(\d+)?$")
 REF_ERR = "#REF!"
 
 
-# ---------------------------------------------------------------- адреса
 
 def _split_sheet(text):
     """«'Лист 1'!A1:B2» → ("Лист 1", "A1:B2"); без листа → (None, text)."""
@@ -70,7 +69,7 @@ def shift_area(area, axis, at, n, delete=False):
     if single:
         ends = [ends[0], dict(ends[0])]
     a, b = ends[0][key], ends[1][key]
-    if a is None or b is None:  # «A:A» при работе со строками, «1:1» со столбцами
+    if a is None or b is None:
         return area
     if not delete:
         if a >= at:
@@ -103,7 +102,7 @@ def shift_formula(formula, edited, host, axis, at, n, delete=False):
         return formula
     try:
         tok = Tokenizer(formula)
-    except Exception:  # noqa: BLE001 — непонятную формулу не трогаем
+    except Exception:
         return formula
     changed = False
     for t in tok.items:
@@ -131,17 +130,14 @@ def _shift_sqref(sqref, axis, at, n, delete):
     return " ".join(out)
 
 
-# ---------------------------------------------------------------- вставка и удаление
 
 def _apply(book, ws, axis, at, n, delete):
     from openpyxl.worksheet.formula import ArrayFormula
     wb = book.wb
     name = ws.title
-    # 1) объединения снимаем до сдвига (openpyxl их не двигает), потом ставим на новые адреса
     merges = [str(r) for r in ws.merged_cells.ranges]
     for m in merges:
         ws.unmerge_cells(m)
-    # 2) сами ячейки (испорченные файлы бывают с ячейками в строке/столбце 0 — их Excel не покажет)
     for key in [k for k in ws._cells if k[0] < 1 or k[1] < 1]:
         del ws._cells[key]
     if axis == "row":
@@ -152,9 +148,8 @@ def _apply(book, ws, axis, at, n, delete):
         new = shift_area(m, axis, at, n, delete)
         if new and new != REF_ERR and ":" in new and CellRange(new).size != {"columns": 1, "rows": 1}:
             ws.merge_cells(new)
-    # 3) формулы всех листов (ссылки с других листов на этот тоже)
     for other in wb.worksheets:
-        for cell in list(other._cells.values()):  # только существующие ячейки: iter_rows создал бы весь прямоугольник
+        for cell in list(other._cells.values()):
             if True:
                 v = cell.value
                 if isinstance(v, str) and v.startswith("="):
@@ -168,7 +163,6 @@ def _apply(book, ws, axis, at, n, delete):
                         if nr and nr != REF_ERR:
                             v.ref = nr
         _shift_charts(other, name, axis, at, n, delete, other is ws)
-    # 4) условное форматирование
     from openpyxl.formatting.formatting import ConditionalFormattingList
     old = ws.conditional_formatting
     fresh = ConditionalFormattingList()
@@ -181,7 +175,6 @@ def _apply(book, ws, axis, at, n, delete):
                 rule.formula = [shift_formula("=" + f, name, name, axis, at, n, delete)[1:] for f in rule.formula]
             fresh.add(sq, rule)
     ws.conditional_formatting = fresh
-    # 5) проверки данных
     keep = []
     for dv in ws.data_validations.dataValidation:
         sq = _shift_sqref(dv.sqref, axis, at, n, delete)
@@ -195,7 +188,6 @@ def _apply(book, ws, axis, at, n, delete):
                 setattr(dv, attr, shift_formula("=" + f, name, name, axis, at, n, delete)[1:])
         keep.append(dv)
     ws.data_validations.dataValidation = keep
-    # 6) автофильтр, умные таблицы, закрепление, область печати
     if ws.auto_filter.ref:
         new = shift_area(ws.auto_filter.ref, axis, at, n, delete)
         ws.auto_filter.ref = None if new in (None, REF_ERR) else new
@@ -213,7 +205,6 @@ def _apply(book, ws, axis, at, n, delete):
         fp = shift_area(pane.topLeftCell, axis, at, n, delete)
         if fp and fp != REF_ERR and fp != pane.topLeftCell:
             ws.freeze_panes = fp
-    # 7) имена книги и листа
     for dn_holder in [wb.defined_names] + [s.defined_names for s in wb.worksheets]:
         for key in list(dn_holder.keys()):
             dn = dn_holder[key]
@@ -224,7 +215,6 @@ def _apply(book, ws, axis, at, n, delete):
             nv = shift_formula("=" + txt, name, host or "\u0000", axis, at, n, delete)[1:]
             if nv != txt:
                 dn.attr_text = nv
-    # 8) высоты строк / ширины столбцов
     if axis == "row":
         _shift_dims_rows(ws, at, n, delete)
     else:
@@ -288,7 +278,7 @@ def _shift_anchor(anchor, axis, at, n, delete):
         if end is None:
             continue
         attr = "row" if axis == "row" else "col"
-        pos = getattr(end, attr) + 1  # якорь с нуля
+        pos = getattr(end, attr) + 1
         if not delete and pos >= at:
             setattr(end, attr, pos - 1 + n)
         elif delete and pos >= at + n:
@@ -325,10 +315,9 @@ def delete_cols(book, at, count=1, sheet=None):
     return "удалено столбцов: %d начиная с %s" % (int(count), get_column_letter(_col(at)))
 
 
-# ---------------------------------------------------------------- сортировка
 
 def _sort_key(v, desc, order=None):
-    """Порядок Excel: числа (и даты) < текст < логические < ошибки; пустые всегда в конце."""
+    """Порядок сортировки: числа (и даты) < текст < логические < ошибки; пустые всегда в конце."""
     if v is None or v == "":
         return (1, 0, 0)
     if order is not None:
@@ -370,7 +359,7 @@ def sort_range(book, ref, key, descending=False, header=True, sheet=None, keys=N
     ws = book.sheet(sheet)
     try:
         book.evaluate()
-    except Exception:  # noqa: BLE001
+    except Exception:
         pass
     from openpyxl.utils.cell import range_boundaries
     c1, r1, c2, r2 = range_boundaries(ref.replace("$", ""))
@@ -408,7 +397,6 @@ def sort_range(book, ref, key, descending=False, header=True, sheet=None, keys=N
     return "отсортировано %s по %s" % (ref, ", ".join("%s%s" % (get_column_letter(c), " ↓" if d else " ↑") for c, d, _o in levels))
 
 
-# ---------------------------------------------------------------- поиск, замена, ряды
 
 def find(book, text, sheet=None, match_case=False, whole=False, formulas=False):
     out = []
@@ -449,7 +437,7 @@ def replace(book, text, new, sheet=None, match_case=False, whole=False, formulas
 
 
 def fill_series(book, ref, step=None, sheet=None):
-    """Продолжить ряд вниз/вправо по первым заполненным ячейкам диапазона, как маркер заполнения Excel:
+    """Продолжить ряд вниз/вправо по первым заполненным ячейкам диапазона, как маркер заполнения:
     числа и даты — арифметическая прогрессия, «Январь…»/«Пн…» — по кругу, текст с числом в конце («Шаг 1»)
     — номер растёт, формулы — копируются со сдвигом ссылок."""
     ws = book.sheet(sheet)

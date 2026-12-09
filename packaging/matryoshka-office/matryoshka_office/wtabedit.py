@@ -1,11 +1,11 @@
 # Copyright (c) 2026 Иван Воронцов. SPDX-License-Identifier: GPL-3.0-only
 """Правка таблиц «Письма» по сетке: строки, столбцы, разбиение и объединение,
-сортировка, формулы ячеек, текст ↔ таблица, вставка из книги Excel, оформление.
+сортировка, формулы ячеек, текст ↔ таблица, вставка из книги .xlsx, оформление.
 
 Каждая операция работает с настоящей сеткой w:tblGrid: учитывает w:gridSpan,
 w:vMerge, w:gridBefore/w:gridAfter, а в конце записывает жёсткую сетку
 (tblLayout fixed + tblGrid + tcW) через wtables.fix_table. Таблица после
-любой правки остаётся «прибитой» и в Word выглядит так же, как на экране.
+любой правки остаётся «прибитой» и в других редакторах выглядит так же, как на экране.
 """
 
 import copy
@@ -21,7 +21,6 @@ from .ooxml import w
 TWIPS_MM = 1440 / 25.4
 
 
-# ---------------------------------------------------------------- сетка
 
 class Slot:
     __slots__ = ("tc", "row", "start", "span", "vm")
@@ -257,7 +256,6 @@ def _move_content(src, dst):
     src.append(etree.Element(w("p")))
 
 
-# ---------------------------------------------------------------- строки
 
 def insert_row(letter, table, row, where="below", count=1):
     tbl = _tbl(letter, table)
@@ -327,7 +325,6 @@ def delete_row(letter, table, row, count=1):
                         set_vmerge(nxt.tc, "restart" if h > 2 else None)
                         _move_content(s.tc, nxt.tc)
         tbl.remove(trs[row])
-    # одиночные «continue» без начала сверху превращаем в обычные ячейки
     _heal_vmerge(tbl)
     _finish(letter, tbl)
     return "удалено строк: %d" % count
@@ -359,7 +356,6 @@ def delete_table(letter, table):
     return "таблица удалена"
 
 
-# ---------------------------------------------------------------- столбцы
 
 def insert_column(letter, table, col, where="right", count=1, width_mm=None, keep_width=True):
     tbl = _tbl(letter, table)
@@ -501,10 +497,9 @@ def set_row_height(letter, table, row, height_mm, rule="atLeast", _touch=True):
     return "высота строки %s" % row
 
 
-# ---------------------------------------------------------------- объединение и разбиение
 
 def merge(letter, table, r1, c1, r2, c2):
-    """Объединить прямоугольник: текст всех ячеек собирается в левую верхнюю (как в Word),
+    """Объединить прямоугольник: текст всех ячеек собирается в левую верхнюю ,
     уже объединённые ячейки внутри поглощаются; если диапазон режет объединение — расширяем его."""
     tbl = _tbl(letter, table)
     r1, c1, r2, c2 = int(r1), int(c1), int(r2), int(c2)
@@ -513,7 +508,6 @@ def merge(letter, table, r1, c1, r2, c2):
     if c2 < c1:
         c1, c2 = c2, c1
     g = grid(tbl)
-    # расширяем до границ задетых объединений
     changed = True
     while changed:
         changed = False
@@ -549,7 +543,6 @@ def merge(letter, table, r1, c1, r2, c2):
             set_vmerge(head.tc, "restart" if r == r1 else "continue")
         else:
             set_vmerge(head.tc, None)
-    # пустые абзацы-заглушки после переноса текста убираем
     ps = first.tc.findall(w("p"))
     if len(ps) > 1:
         for p in ps:
@@ -608,7 +601,6 @@ def split_cell(letter, table, row, col, rows_n=1, cols_n=2):
     s = origin(g, int(row), int(col))
     r0, start, span = s.row, s.start, s.span
     h = region(g, s)
-    # 1) по вертикали
     pieces_rows = [r0]
     if rows_n > 1:
         if h >= rows_n:
@@ -648,7 +640,6 @@ def split_cell(letter, table, row, col, rows_n=1, cols_n=2):
             pieces_rows = list(range(r0, r0 + rows_n))
         else:
             raise ValueError("ячейка объединена по %d строкам — разбейте на 1…%d строк или снимите объединение" % (h, h))
-    # 2) по горизонтали — в каждой новой «строке-куске»
     if cols_n > 1:
         ws = widths(tbl)
         x0 = sum(ws[:start])
@@ -692,7 +683,6 @@ def _even(total, parts):
     return [base + (1 if i < extra else 0) for i in range(parts)]
 
 
-# ---------------------------------------------------------------- числа
 
 _NUM_RE = re.compile(r"^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$")
 
@@ -740,7 +730,7 @@ def parse_date(text):
 
 
 def format_number(v, fmt=None):
-    """Формат как у ключа \\# в Word, по-русски: «0», «0,00», «# ##0,00», «0%», «# ##0,00 ₽»."""
+    """Формат как у ключа \\# в других редакторах, по-русски: «0», «0,00», «# ##0,00», «0%», «# ##0,00 ₽»."""
     if isinstance(v, str):
         return v
     if v is None or (isinstance(v, float) and (math.isnan(v) or math.isinf(v))):
@@ -779,7 +769,6 @@ def format_number(v, fmt=None):
     return prefix + out + suffix.replace("%", "") + ("%" if pct else "")
 
 
-# ---------------------------------------------------------------- формулы ячеек
 
 FUNCS = {
     "SUM": "SUM", "СУММ": "SUM", "AVERAGE": "AVERAGE", "СРЗНАЧ": "AVERAGE", "MIN": "MIN", "МИН": "MIN",
@@ -984,7 +973,7 @@ class _Ctx:
         return out
 
     def direction(self, d):
-        """Как в Word: числа подряд в нужную сторону; текст в начале (шапка) пропускается,
+        """числа подряд в нужную сторону; текст в начале (шапка) пропускается,
         пустая ячейка или текст после чисел останавливают."""
         dr, dc = {"ABOVE": (-1, 0), "BELOW": (1, 0), "LEFT": (0, -1), "RIGHT": (0, 1)}[d]
         r, c = self.r + dr, self.c + dc
@@ -1030,7 +1019,7 @@ def _split_instr(instr):
 
 
 def set_cell_formula(letter, table, row, col, formula, fmt=None):
-    """Формула в ячейке — настоящее поле Word { =SUM(ABOVE) \\# "0,00" }: Word обновит его по F9,
+    """Формула в ячейке — настоящее поле .docx { =SUM(ABOVE) \\# "0,00" }: редактор обновит его по F9,
     а «Письмо» считает сразу и записывает результат."""
     tbl = _tbl(letter, table)
     g = grid(tbl)
@@ -1080,7 +1069,7 @@ def update_formulas(letter, table=None):
     tables = [_tbl(letter, table)] if table is not None else list(letter.body().iter(w("tbl")))
     done = 0
     for tbl in tables:
-        for _ in range(4):  # формулы, ссылающиеся на формулы, сходятся за несколько проходов
+        for _ in range(4):
             changed = False
             m = matrix(tbl)
             for r, line in enumerate(grid(tbl)):
@@ -1121,7 +1110,6 @@ def _set_field_result(kind, node, text):
             runs[0].remove(t)
         etree.SubElement(runs[0], w("t")).text = text
         return True
-    # сложное поле: прогоны между separate и end
     state, result = 0, []
     for r in node.iter(w("r")):
         fc = r.find(w("fldChar"))
@@ -1161,7 +1149,6 @@ def formulas(letter, table):
     return out
 
 
-# ---------------------------------------------------------------- сортировка
 
 def sort_rows(letter, table, col, descending=False, header=1, kind="auto"):
     """Сортировка строк по столбцу: числа как числа (1 234,5 ₽), даты дд.мм.гггг, текст по-русски (ё = е).
@@ -1217,7 +1204,6 @@ def sort_rows(letter, table, col, descending=False, header=1, kind="auto"):
                                                            "по убыванию" if descending else "по возрастанию")
 
 
-# ---------------------------------------------------------------- текст ↔ таблица
 
 def text_to_table(letter, first, last, sep="\t"):
     """Абзацы first..last → таблица; разделитель «\\t», «;», «,» или «|»."""
@@ -1264,10 +1250,9 @@ def table_to_text(letter, table, sep="\t"):
     return "таблица превращена в текст: %d строк" % len(m)
 
 
-# ---------------------------------------------------------------- из книги Excel
 
 def table_from_sheet(letter, after, path=None, data=None, ref=None, sheet=None, keep_formatting=True):
-    """Вставить диапазон листа как таблицу Word: значения как на экране «Таблиц» (с форматом чисел),
+    """Вставить диапазон листа как таблицу .docx: значения как на экране «Таблиц» (с форматом чисел),
     объединения, жирный, курсив, цвет и заливка, ширины столбцов в той же пропорции."""
     from openpyxl.utils.cell import range_boundaries
     from .book import Book
@@ -1276,7 +1261,7 @@ def table_from_sheet(letter, after, path=None, data=None, ref=None, sheet=None, 
     book = Book.from_bytes(raw)
     try:
         book.evaluate()
-    except Exception:  # noqa: BLE001 — формулы без движка покажем как есть
+    except Exception:
         pass
     ws = book.sheet(sheet)
     area = ref or ws.dimensions
@@ -1294,7 +1279,7 @@ def table_from_sheet(letter, after, path=None, data=None, ref=None, sheet=None, 
                 try:
                     shown = numfmt.format_value(v, cell.number_format or "General")
                     line.append(shown[0] if isinstance(shown, tuple) else str(shown))
-                except Exception:  # noqa: BLE001
+                except Exception:
                     line.append(str(v))
             else:
                 line.append(str(v))
@@ -1374,7 +1359,6 @@ def _align(tc, how):
         jc.set(w("val"), {"left": "left", "center": "center", "right": "right", "both": "both"}.get(how, how))
 
 
-# ---------------------------------------------------------------- оформление
 
 def _cells_in(g, r1, c1, r2, c2):
     seen = []
@@ -1492,7 +1476,6 @@ def set_table_align(letter, table, align="center", indent_mm=None):
 
 
 PRESETS = {
-    # шапка, текст шапки, полосы, граница
     "матрёшка": ("8B1E2D", "FFFFFF", "F8EDE6", "4A1520"),
     "строгий": ("262626", "FFFFFF", "F2F2F2", "262626"),
     "море": ("1F5F8B", "FFFFFF", "E8F1F8", "1F5F8B"),

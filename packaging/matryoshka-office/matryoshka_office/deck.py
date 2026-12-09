@@ -57,7 +57,6 @@ class Deck:
         prs.save(buf)
         deck = cls(buf.getvalue())
         deck.set_theme("матрёшка")
-        # set_theme помечает правку. Для нового файла это и есть исходное состояние.
         deck.raw = deck.save_bytes()
         deck.dirty = False
         deck.prs = Presentation(io.BytesIO(deck.raw))
@@ -92,7 +91,6 @@ class Deck:
     def add_slide(self, layout="заголовок и текст", title="", body=""):
         index = LAYOUTS.get(str(layout).lower(), layout if isinstance(layout, int) else 1)
         layouts = self.prs.slide_layouts
-        # у чужих шаблонов макетов бывает меньше семи — берём ближайший существующий
         slide = self.prs.slides.add_slide(layouts[min(int(index), len(layouts) - 1)])
         title_shape = slide.shapes.title
         if title and title_shape is not None:
@@ -345,9 +343,7 @@ def _theme_name(data):
 def _slide_name(data, index):
     import zipfile
     z = zipfile.ZipFile(io.BytesIO(data))
-    # python-pptx нумерует slide1.xml по порядку создания, не обязательно по индексу.
     names = sorted(n for n in z.namelist() if n.startswith("ppt/slides/slide") and n.endswith(".xml"))
-    # порядок показа — в presentation.xml
     pres = ooxml.parse(z.read("ppt/presentation.xml"))
     rels = ooxml.parse(z.read("ppt/_rels/presentation.xml.rels"))
     rid_to_target = {el.get("Id"): el.get("Target") for el in rels}

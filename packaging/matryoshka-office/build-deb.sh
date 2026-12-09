@@ -40,7 +40,7 @@ apps = [
     ("matryoshka-pismo", "Письмо", "Документы: стили, таблицы, разделы, ссылки",
      "Office;WordProcessor;",
      "application/vnd.openxmlformats-officedocument.wordprocessingml.document;application/msword;application/vnd.oasis.opendocument.text;application/rtf;"),
-    ("matryoshka-tablitsy", "Таблицы", "Листы, формулы Excel, диаграммы, сводные",
+    ("matryoshka-tablitsy", "Таблицы", "Листы, формулы, диаграммы, сводные",
      "Office;Spreadsheet;",
      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;application/vnd.ms-excel;application/vnd.oasis.opendocument.spreadsheet;text/csv;"),
     ("matryoshka-prezentacii", "Презентации", "Слайды, темы, переходы, режим докладчика",
