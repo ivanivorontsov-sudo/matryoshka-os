@@ -1431,7 +1431,14 @@ def _col(n):
 def launch(argv=None):
     argv = list(argv or sys.argv)
     if "--check-ai" in argv:
-        print(ai.check_report(ai.check()))
+        report = ai.check_report(ai.check())
+        if sys.stdout is None:
+            return 0
+        try:
+            sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+        print(report)
         return 0
     app = QApplication.instance() or QApplication(argv)
     app.setFont(font())
