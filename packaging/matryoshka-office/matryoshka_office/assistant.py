@@ -313,28 +313,50 @@ class AiDock(QDockWidget):
         kind = target["kind"]
         from .ui import target as unwrap
         if kind == "letter":
+            from . import compose
+            doc = unwrap(target["session"].doc)
             canvas = getattr(target.get("view"), "canvas", None)
-            if canvas is None:
+            if compose.structured(text) or (text or "").count("\n") >= 1:
+                target["session"].snapshot()
+                if compose.letter_is_blank(doc):
+                    compose.write_letter(doc, text, replace=True)
+                else:
+                    paras = doc.paragraphs()
+                    caret = target.get("caret")
+                    idx = paras.index(caret[0]) if caret is not None and caret[0] in paras else len(paras)
+                    if idx >= len(paras):
+                        doc.insert_paragraph(len(paras), "")
+                        idx = len(doc.paragraphs()) - 1
+                    compose.write_letter_at(doc, idx, text)
+            elif canvas is None:
                 raise ValueError("Документ не открыт.")
-            if target.get("caret") is not None:
+            elif target.get("caret") is not None:
                 canvas.anchor, canvas.caret = target.get("anchor"), target.get("caret")
                 quickedit.replace_in_letter(canvas, text)
             else:
-                doc = unwrap(target["session"].doc)
                 target["session"].snapshot()
                 doc.insert_paragraph(len(doc.paragraphs()), text)
         elif kind == "deck":
+            from . import compose
             doc = unwrap(target["session"].doc)
             target["session"].snapshot()
-            if not doc.prs.slides:
+            if compose.structured(text):
+                compose.write_deck(doc, text, replace=not doc.prs.slides)
+            elif not doc.prs.slides:
                 doc.add_slide("заголовок и текст", "", text)
             else:
                 doc.set_body(target.get("slide", 0), text)
         elif kind == "book":
-            if not target.get("addr"):
-                raise ValueError("Выберите ячейку.")
-            target["session"].snapshot()
-            unwrap(target["session"].doc).set_cell(target["addr"], text, sheet=target.get("sheet"))
+            from . import compose
+            doc = unwrap(target["session"].doc)
+            if compose.structured(text) or (text or "").count("\n") >= 1:
+                target["session"].snapshot()
+                compose.write_book(doc, text, replace=compose.sheet_is_blank(doc))
+            else:
+                if not target.get("addr"):
+                    raise ValueError("Выберите ячейку.")
+                target["session"].snapshot()
+                doc.set_cell(target["addr"], text, sheet=target.get("sheet"))
         self.window.refresh()
         return True
 

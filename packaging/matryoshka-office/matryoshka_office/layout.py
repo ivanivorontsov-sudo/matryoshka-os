@@ -387,7 +387,10 @@ class Engine:
         fr.shift = shift
         shown = text.upper() if (props.get("caps") or props.get("small_caps")) else text
         fr.text = shown
-        if shown:
+        spacing = props.get("spacing") or 0.0
+        if shown and spacing:
+            fr.w = sum(fm.horizontalAdvance(ch) + spacing for ch in shown)
+        elif shown:
             key = (id(fm), shown)
             adv = _WIDTHS.get(key)
             if adv is None:
@@ -395,7 +398,7 @@ class Engine:
                 if len(_WIDTHS) > 200000:
                     _WIDTHS.clear()
                 _WIDTHS[key] = adv
-            fr.w = adv + props.get("spacing", 0.0) * len(shown)
+            fr.w = adv
         else:
             fr.w = 0.0
         fr.asc = fm.ascent() - min(shift, 0.0)

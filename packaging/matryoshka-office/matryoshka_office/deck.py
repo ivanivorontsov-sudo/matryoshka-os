@@ -35,6 +35,66 @@ LAYOUTS = {
 }
 
 
+def _body_lines(text):
+    """Строки текста слайда: маркер списка снимается, уровень — по отступу."""
+    out = []
+    for raw in str(text or "").replace("\r\n", "\n").replace("\v", "\n").split("\n"):
+        if not raw.strip():
+            continue
+        level = 0
+        line = raw
+        while line.startswith("  ") or line.startswith("\t"):
+            level += 1
+            line = line[2:] if line.startswith("  ") else line[1:]
+        line = line.strip()
+        for mark in ("- ", "* ", "• ", "– ", "— "):
+            if line.startswith(mark):
+                line = line[len(mark):].strip()
+                break
+        else:
+            if len(line) > 2 and line[0].isdigit() and line[1] in ".)":
+                line = line[2:].strip()
+            elif len(line) > 3 and line[:2].isdigit() and line[2] in ".)":
+                line = line[3:].strip()
+        if line:
+            out.append((min(level, 4), line))
+    return out
+
+
+def _paint_cell(cell, fill, color):
+    try:
+        cell.fill.solid()
+        cell.fill.fore_color.rgb = RGBColor(int(fill[0:2], 16), int(fill[2:4], 16), int(fill[4:6], 16))
+    except Exception:
+        return
+    rgb = RGBColor(int(color[0:2], 16), int(color[2:4], 16), int(color[4:6], 16))
+    for paragraph in cell.text_frame.paragraphs:
+        for run in paragraph.runs:
+            run.font.color.rgb = rgb
+
+
+def _write_frame(frame, text, title=False, size=None, bold=None):
+    """Каждая строка — свой абзац с интервалом, а не одна склеенная строка."""
+    lines = _body_lines(text)
+    frame.clear()
+    frame.word_wrap = True
+    if not lines:
+        return
+    for i, (level, line) in enumerate(lines):
+        paragraph = frame.paragraphs[0] if i == 0 else frame.add_paragraph()
+        paragraph.level = 0 if title else level
+        paragraph.space_before = Pt(0 if title or i == 0 else (2 if size else 6))
+        paragraph.space_after = Pt(6 if title else (4 if size else 10))
+        run = paragraph.add_run()
+        run.text = line
+        run.font.name = "Liberation Sans"
+        run.font.bold = bool(title if bold is None else bold)
+        if size:
+            run.font.size = Pt(size)
+        else:
+            run.font.size = Pt(32 if title else (22 if level == 0 else 18))
+
+
 class Deck:
     kind = "deck"
 
@@ -94,12 +154,12 @@ class Deck:
         slide = self.prs.slides.add_slide(layouts[min(int(index), len(layouts) - 1)])
         title_shape = slide.shapes.title
         if title and title_shape is not None:
-            title_shape.text = title
+            _write_frame(title_shape.text_frame, title, title=True)
         if body:
             title_id = title_shape.shape_id if title_shape is not None else None
             for shape in slide.placeholders:
                 if shape.has_text_frame and shape.shape_id != title_id:
-                    shape.text_frame.text = body
+                    _write_frame(shape.text_frame, body, title=False)
                     break
         self.dirty = True
         return "слайд %d" % len(self.prs.slides)
@@ -108,7 +168,7 @@ class Deck:
         slide = self._slide(index)
         if slide.shapes.title is None:
             raise RuntimeError("у макета нет заголовка")
-        slide.shapes.title.text = text
+        _write_frame(slide.shapes.title.text_frame, text, title=True)
         self.dirty = True
         return "заголовок слайда изменён"
 
@@ -117,11 +177,11 @@ class Deck:
         title_id = slide.shapes.title.shape_id if slide.shapes.title is not None else None
         for shape in slide.placeholders:
             if shape.has_text_frame and shape.shape_id != title_id:
-                shape.text_frame.text = text
+                _write_frame(shape.text_frame, text, title=False)
                 self.dirty = True
                 return "текст слайда изменён"
         box = slide.shapes.add_textbox(Inches(0.8), Inches(2.0), Inches(11.5), Inches(4.5))
-        box.text_frame.text = text
+        _write_frame(box.text_frame, text, title=False)
         self.dirty = True
         return "текст добавлен"
 
@@ -189,7 +249,10 @@ class Deck:
                 value = ""
                 if data and r < len(data) and c < len(data[r]) and data[r][c] is not None:
                     value = str(data[r][c])
-                table.cell(r, c).text = value
+                cell = table.cell(r, c)
+                _write_frame(cell.text_frame, value, size=16 if r == 0 else 14, bold=(r == 0))
+                if r == 0:
+                    _paint_cell(cell, "8B1E2D", "FFFFFF")
         self.dirty = True
         return "таблица на слайде"
 

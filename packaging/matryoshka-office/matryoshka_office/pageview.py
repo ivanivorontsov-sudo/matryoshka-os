@@ -15,6 +15,17 @@ from . import render, wedit
 GAP = 18
 
 
+def _frag_advance(fr, n):
+    """Ширина первых n букв фрагмента — та же, которой их рисует render.py."""
+    text = fr.text[:max(0, n)]
+    if not text or fr.fm is None:
+        return 0.0
+    spacing = (fr.props or {}).get("spacing") or 0.0
+    if spacing:
+        return sum(fr.fm.horizontalAdvance(ch) + spacing for ch in text)
+    return fr.fm.horizontalAdvance(text)
+
+
 class Canvas(QWidget):
     changed = pyqtSignal()
     caret_moved = pyqtSignal()
@@ -182,7 +193,7 @@ class Canvas(QWidget):
         best = None
         for fr in line.frags:
             if fr.kind == "text" and fr.off <= offset <= fr.off + len(fr.text):
-                return line.x + fr.x + fr.fm.horizontalAdvance(fr.text[:offset - fr.off])
+                return line.x + fr.x + _frag_advance(fr, offset - fr.off)
             if fr.kind in ("tab", "obj", "field") and fr.off == offset:
                 return line.x + fr.x
             if fr.kind in ("text", "tab", "obj") and fr.off < offset:
@@ -211,7 +222,7 @@ class Canvas(QWidget):
             if fr.kind == "text":
                 left = line.x + fr.x
                 for i in range(len(fr.text) + 1):
-                    cx = left + fr.fm.horizontalAdvance(fr.text[:i])
+                    cx = left + _frag_advance(fr, i)
                     d = abs(cx - x)
                     if best_d is None or d < best_d:
                         best_off, best_d = fr.off + i, d
@@ -223,24 +234,38 @@ class Canvas(QWidget):
         return best_off
 
     def hit(self, pos):
+        """Клик попадает в строку, внутри которой он лежит.
+
+        Раньше у каждой строки был запас в 40 пунктов по бокам. Узкая ячейка
+        целиком оказывалась внутри запаса соседней, и в неё нельзя было встать.
+        """
         for k, r in enumerate(self.rects):
             if r.top() - GAP / 2 <= pos.y() <= r.bottom() + GAP / 2:
                 x = (pos.x() - r.left()) / self.zoom
                 y = (pos.y() - r.top()) / self.zoom
                 page = self.pages[k]
-                best, bd = None, None
+                inside, near = [], []
                 for group in (page.items, page.header, page.footer):
                     for it in group:
                         if not isinstance(it, L.Line) or it.para is None:
                             continue
-                        if it.y <= y <= it.y + it.h and it.x - 40 <= x <= it.x + it.width + 40:
-                            d = 0
-                        else:
-                            d = min(abs(y - it.y), abs(y - it.y - it.h)) + (0 if it.x - 40 <= x <= it.x + it.width + 40 else 400)
-                        if bd is None or d < bd:
-                            best, bd = it, d
-                if best is not None:
+                        x0, x1 = it.x, it.x + max(it.width, 4.0)
+                        y_in = it.y - 1.5 <= y <= it.y + it.h + 1.5
+                        x_in = x0 - 2 <= x <= x1 + 2
+                        if y_in and x_in:
+                            inside.append(it)
+                            continue
+                        dy = 0.0 if it.y <= y <= it.y + it.h else min(abs(y - it.y), abs(y - it.y - it.h))
+                        dx = 0.0 if x0 <= x <= x1 else min(abs(x - x0), abs(x - x1))
+                        if dy < 36 and dx < 24:
+                            near.append((dy + dx, it))
+                if inside:
+                    best = min(inside, key=lambda it: (abs(x - (it.x + it.width / 2)), it.width))
                     return best.para, best.part, self.offset_at(best, x)
+                if near:
+                    near.sort(key=lambda item: item[0])
+                    best = near[0][1]
+                    return best.para, best.part, self.offset_at(best, min(max(x, best.x), best.x + best.width))
         return None
 
     def mousePressEvent(self, event):

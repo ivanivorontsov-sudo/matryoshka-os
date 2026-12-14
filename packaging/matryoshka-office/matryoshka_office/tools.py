@@ -161,13 +161,32 @@ def _args(name, args):
 
 def _set_paragraph_text(doc, a):
     _need(doc, "letter")
-    return doc.set_paragraph_text(int(a["index"]), a.get("text", ""))
+    text = a.get("text", "")
+    if _rich(text):
+        from . import compose
+        return "текст разобран на %d блоков" % compose.write_letter_at(doc, int(a["index"]), text)
+    return doc.set_paragraph_text(int(a["index"]), text)
 
 
 def _insert_paragraph(doc, a):
     _need(doc, "letter")
-    result = doc.insert_paragraph(int(a.get("index", 0)), a.get("text", ""), a.get("style"))
-    return result
+    text = a.get("text", "")
+    index = int(a.get("index", 0))
+    if _rich(text):
+        from . import compose
+        before = len(doc.paragraphs())
+        doc.insert_paragraph(index, "", a.get("style"))
+        at = index if index < before else before
+        return "текст разобран на %d блоков" % compose.write_letter_at(doc, at, text)
+    return doc.insert_paragraph(index, text, a.get("style"))
+
+
+def _rich(text):
+    raw = str(text or "")
+    if "\n" not in raw and "\r" not in raw:
+        return False
+    from . import compose
+    return compose.structured(raw) or raw.count("\n") >= 1
 
 
 def _delete_paragraph(doc, a):
