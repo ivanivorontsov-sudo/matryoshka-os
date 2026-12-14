@@ -290,16 +290,24 @@ def _paint_markup(p, page, engine):
 
 
 def page_image(page, zoom=1.0, opts=None, engine=None, dpr=1.0):
+    """Картинка страницы. Устройство всегда 72 dpi, как измерение шрифтов в layout.
+
+    Раньше dpi картинки рос вместе с масштабом экрана, а координаты — нет.
+    Буквы рисовались крупнее своего шага и слипались, а каретка (она считается
+    в координатах виджета) оказывалась ниже и сбоку от конца буквы. Попасть
+    мышью в ячейку таблицы при этом тоже нельзя: клик шёл не туда, куда смотрит глаз.
+    """
     ensure_qt()
     opts = opts or Options()
     width, height = page_extent(page, opts)
+    dpr = dpr if dpr and dpr > 0 else 1.0
     scale = zoom * dpr
-    img = QImage(max(1, int(width * scale)), max(1, int(height * scale)), QImage.Format.Format_ARGB32_Premultiplied)
-    img.setDotsPerMeterX(int(2835 * dpr))
-    img.setDotsPerMeterY(int(2835 * dpr))
+    img = QImage(max(1, int(round(width * scale))), max(1, int(round(height * scale))), QImage.Format.Format_ARGB32_Premultiplied)
+    img.setDotsPerMeterX(2835)
+    img.setDotsPerMeterY(2835)
     img.fill(QColor("#FFFFFF"))
     p = QPainter(img)
-    p.scale(zoom, zoom)
+    p.scale(scale, scale)
     paint_page(p, page, opts, engine)
     p.end()
     img.setDevicePixelRatio(dpr)

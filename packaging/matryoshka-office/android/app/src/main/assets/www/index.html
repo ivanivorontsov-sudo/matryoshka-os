@@ -109,7 +109,10 @@ const Office = {
     this.say("");
   },
   create: function(kind) {
-    this.apply(this.call("new_doc", {kind: kind}), "новый документ");
+    var res;
+    try { res = this.call("new_doc", {kind: kind}); }
+    catch (e) { this.say(String(e && e.message || e)); return; }
+    if (!this.apply(res, "новый документ")) return;
     this.showEditor();
   },
   open: function() {
@@ -128,7 +131,10 @@ const Office = {
     this.say("сохранение доступно в приложении");
   },
   onOpened: function(json) {
-    this.apply(typeof json === "string" ? JSON.parse(json) : json, "открыто");
+    var res;
+    try { res = typeof json === "string" ? JSON.parse(json) : json; }
+    catch (e) { this.say(String(e && e.message || e)); return; }
+    if (!this.apply(res, "открыто")) return;
     this.showEditor();
   },
   onSaved: function(json) {

@@ -146,7 +146,7 @@ def make_run(text, font=None):
         rpr = etree.SubElement(r, w("rPr"))
         apply_font(rpr, **font)
     t = etree.SubElement(r, w("t"))
-    if text[:1].isspace() or text[-1:].isspace() or "  " in text:
+    if any(ch.isspace() for ch in text):
         t.set("{%s}space" % XML, "preserve")
     t.text = text
     return r
