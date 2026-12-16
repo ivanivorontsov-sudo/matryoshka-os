@@ -1,5 +1,9 @@
 import os
-pkg = os.path.join(scriptdir, "pkgs")
+try:
+    root = installdir
+except NameError:
+    root = scriptdir
+pkg = os.path.join(root, "pkgs")
 qt = os.path.join(pkg, "PyQt6", "Qt6")
 plugins = os.path.join(qt, "plugins")
 if os.path.isdir(plugins):
