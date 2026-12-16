@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Ночной свет
+Comment=Вечером экран теплее, днём как обычно. Ещё раз — выключить
+Exec=matryoshka-night toggle
+Icon=weather-clear-night
+Terminal=false
+Categories=Settings;DesktopSettings;
+StartupNotify=false
+OnlyShowIn=KDE;

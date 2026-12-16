@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Ночной свет
+Comment=С 21:00 до 07:00 делает экран теплее, если ночной свет не выключен
+Exec=matryoshka-night apply
+Icon=weather-clear-night
+Terminal=false
+X-KDE-autostart-phase=2
+OnlyShowIn=KDE;
