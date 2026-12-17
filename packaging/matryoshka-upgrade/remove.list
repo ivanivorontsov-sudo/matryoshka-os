@@ -1,4 +1,3 @@
 file /etc/systemd/system/matryoshka-novpn.service
 file /etc/systemd/system/multi-user.target.wants/matryoshka-novpn.service
 file /usr/lib/matryoshka/novpn.sh
-file /usr/local/bin/matryoshka-office

@@ -1,2 +1,38 @@
-#!/bin/sh
-exec libreoffice "$@"
+#!/bin/bash
+set -o pipefail
+n=$(basename "$0")
+case "$n" in
+  matryoshka-pismo) lo=--writer ;;
+  matryoshka-tablitsy) lo=--calc ;;
+  matryoshka-prezentacii) lo=--impress ;;
+  *) n=matryoshka-office; lo= ;;
+esac
+real=${MATRYOSHKA_OFFICE_BIN:-/usr/bin/$n}
+for a in "$@"; do
+  case "$a" in -*) exec "$real" "$@" ;; esac
+done
+err=$(mktemp "${TMPDIR:-/tmp}/matryoshka-office.XXXXXX") || exec "$real" "$@"
+trap 'rm -f "$err"' EXIT
+start=$(date +%s)
+if [ -x "$real" ]; then
+  { "$real" "$@" 2>&1 1>&3 3>&- | tee "$err" >&2; } 3>&1
+  rc=$?
+else
+  echo "нет файла $real" > "$err"
+  rc=127
+fi
+[ "$rc" = 0 ] && exit 0
+[ $(( $(date +%s) - start )) -le "${MATRYOSHKA_OFFICE_WAIT:-30}" ] || exit "$rc"
+command -v libreoffice >/dev/null || exit "$rc"
+why=$(tail -n 3 "$err" | cut -c1-160)
+if { [ -n "${WAYLAND_DISPLAY:-}" ] || [ -n "${DISPLAY:-}" ]; } && command -v kdialog >/dev/null; then
+  kdialog --title "Матрёшка Офис" --yesno "Матрёшка Офис не запустился (код $rc).
+
+$why
+
+Открыть в запасном офисе LibreOffice?" --yes-label "Открыть в LibreOffice" --no-label "Закрыть" || exit "$rc"
+  rm -f "$err"
+  exec libreoffice $lo "$@"
+fi
+echo "Матрёшка Офис не запустился (код $rc). Запасной офис: libreoffice${lo:+ $lo} $*" >&2
+exit "$rc"

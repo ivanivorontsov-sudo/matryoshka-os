@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Установка Матрёшки при загрузке
+Exec=/usr/lib/matryoshka/install-mode.sh
+NoDisplay=true
+StartupNotify=false
+X-KDE-autostart-phase=2

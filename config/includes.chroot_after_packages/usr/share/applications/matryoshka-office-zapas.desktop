@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=LibreOffice (запасной офис)
+GenericName=Запасной офис
+Comment=Если Матрёшка Офис не открывает файл
+Exec=libreoffice %U
+Icon=libreoffice-startcenter
+Categories=Office;
+StartupWMClass=libreoffice-startcenter

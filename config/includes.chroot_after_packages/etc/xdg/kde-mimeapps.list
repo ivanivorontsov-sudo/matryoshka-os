@@ -1,0 +1,25 @@
+[Default Applications]
+application/vnd.openxmlformats-officedocument.wordprocessingml.document=matryoshka-pismo.desktop;libreoffice-writer.desktop;
+application/msword=matryoshka-pismo.desktop;libreoffice-writer.desktop;
+application/vnd.oasis.opendocument.text=matryoshka-pismo.desktop;libreoffice-writer.desktop;
+application/rtf=matryoshka-pismo.desktop;libreoffice-writer.desktop;
+application/vnd.openxmlformats-officedocument.spreadsheetml.sheet=matryoshka-tablitsy.desktop;libreoffice-calc.desktop;
+application/vnd.ms-excel=matryoshka-tablitsy.desktop;libreoffice-calc.desktop;
+application/vnd.oasis.opendocument.spreadsheet=matryoshka-tablitsy.desktop;libreoffice-calc.desktop;
+text/csv=matryoshka-tablitsy.desktop;libreoffice-calc.desktop;
+application/vnd.openxmlformats-officedocument.presentationml.presentation=matryoshka-prezentacii.desktop;libreoffice-impress.desktop;
+application/vnd.ms-powerpoint=matryoshka-prezentacii.desktop;libreoffice-impress.desktop;
+application/vnd.oasis.opendocument.presentation=matryoshka-prezentacii.desktop;libreoffice-impress.desktop;
+
+[Added Associations]
+application/vnd.openxmlformats-officedocument.wordprocessingml.document=matryoshka-pismo.desktop;libreoffice-writer.desktop;
+application/msword=matryoshka-pismo.desktop;libreoffice-writer.desktop;
+application/vnd.oasis.opendocument.text=matryoshka-pismo.desktop;libreoffice-writer.desktop;
+application/rtf=matryoshka-pismo.desktop;libreoffice-writer.desktop;
+application/vnd.openxmlformats-officedocument.spreadsheetml.sheet=matryoshka-tablitsy.desktop;libreoffice-calc.desktop;
+application/vnd.ms-excel=matryoshka-tablitsy.desktop;libreoffice-calc.desktop;
+application/vnd.oasis.opendocument.spreadsheet=matryoshka-tablitsy.desktop;libreoffice-calc.desktop;
+text/csv=matryoshka-tablitsy.desktop;libreoffice-calc.desktop;
+application/vnd.openxmlformats-officedocument.presentationml.presentation=matryoshka-prezentacii.desktop;libreoffice-impress.desktop;
+application/vnd.ms-powerpoint=matryoshka-prezentacii.desktop;libreoffice-impress.desktop;
+application/vnd.oasis.opendocument.presentation=matryoshka-prezentacii.desktop;libreoffice-impress.desktop;
