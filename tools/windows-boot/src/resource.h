@@ -1,0 +1,3 @@
+#define IDR_G2LDR 101
+#define IDR_G2LDRMBR 102
+#define IDR_MANIFEST 1
