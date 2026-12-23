@@ -401,7 +401,8 @@ def paint(qp, rect, chart, background="#FFFFFF", font_family=None, dark=False):
     ink = QColor("#F2F2F2" if dark else "#404040")
     grid_c = QColor("#5A5A5A" if dark else "#D9D9D9")
     base = max(7.0, min(11.0, rect.height() / 26.0))
-    fam = font_family or "Noto Sans"
+    from .wstyles import real_family
+    fam = real_family(font_family) if font_family else "Liberation Sans"
     f_small = QFont(fam)
     f_small.setPointSizeF(base * 0.85)
     f_title = QFont(fam)

@@ -61,7 +61,8 @@ class Book:
         wb.active.title = "Лист1"
         buf = io.BytesIO()
         wb.save(buf)
-        return cls(buf.getvalue())
+        from .fonts import sanitize_ooxml_fonts
+        return cls(sanitize_ooxml_fonts(buf.getvalue(), "book"))
 
     @classmethod
     def from_bytes(cls, raw):

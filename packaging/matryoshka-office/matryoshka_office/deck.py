@@ -115,7 +115,8 @@ class Deck:
         prs.slide_height = Inches(7.5)
         buf = io.BytesIO()
         prs.save(buf)
-        deck = cls(buf.getvalue())
+        from .fonts import sanitize_ooxml_fonts
+        deck = cls(sanitize_ooxml_fonts(buf.getvalue(), "deck"))
         deck.set_theme("матрёшка")
         deck.raw = deck.save_bytes()
         deck.dirty = False

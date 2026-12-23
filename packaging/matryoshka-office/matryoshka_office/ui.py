@@ -37,8 +37,10 @@ def colors():
 
 
 def font():
+    from . import fonts as F
+    F.register_qt_fonts()
     available = QFont().family()
-    for name in ("Noto Sans", "Liberation Sans", "DejaVu Sans"):
+    for name in ("Liberation Sans", "PT Sans", "DejaVu Sans"):
         if QFont(name).exactMatch() or name:
             return QFont(name, 11)
     return QFont(available, 11)
@@ -155,7 +157,8 @@ class LetterView(Bound, QScrollArea):
         edit.setPlainText(para["text"])
         size = 22 if str(para.get("style") or "").startswith("Heading") or para.get("style") == "Title" else 12
         weight = QFont.Weight.Bold if para.get("fonts") and para["fonts"][0].get("bold") else QFont.Weight.Normal
-        family = (para.get("fonts") or [{}])[0].get("name") or "Liberation Serif"
+        from .wstyles import real_family
+        family = real_family((para.get("fonts") or [{}])[0].get("name") or "Liberation Serif")
         edit.setFont(QFont(family, size, weight))
         edit.setStyleSheet("QTextEdit { background: transparent; border: none; color: %s; }" % ("#0563C1" if link else INK))
         edit.setFixedHeight(int(max(36, size + 28 + para["text"].count("\n") * (size + 6))))

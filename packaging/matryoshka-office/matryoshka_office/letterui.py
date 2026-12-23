@@ -71,10 +71,15 @@ class LetterArea(QWidget):
         self.style_box.setMinimumWidth(150)
         self.style_box.setToolTip("Стиль абзаца")
         self.style_box.activated.connect(self._style)
-        self.font_box = QFontComboBox()
+        from . import fonts as F
+        F.register_qt_fonts()
+        self.font_box = QComboBox()
+        for fam in F.OPEN_FONTS:
+            self.font_box.addItem(fam)
+            self.font_box.setItemData(self.font_box.count() - 1, QFont(fam, 10), Qt.ItemDataRole.FontRole)
         self.font_box.setMaximumWidth(190)
-        self.font_box.setToolTip("Шрифт")
-        self.font_box.activated.connect(lambda _i: self.canvas.apply_format(name=self.font_box.currentFont().family()))
+        self.font_box.setToolTip("Открытый шрифт")
+        self.font_box.activated.connect(lambda _i: self.canvas.apply_format(name=self.font_box.currentText()))
         self.size_box = QComboBox()
         self.size_box.setEditable(True)
         self.size_box.setToolTip("Размер шрифта")
@@ -288,7 +293,11 @@ class LetterArea(QWidget):
         if info.get("size"):
             self.size_box.setEditText("%g" % info["size"])
         if info.get("name"):
-            self.font_box.setCurrentFont(QFont(info["name"]))
+            from .wstyles import real_family
+            shown = real_family(info["name"])
+            fidx = self.font_box.findText(shown, Qt.MatchFlag.MatchFixedString)
+            if fidx >= 0:
+                self.font_box.setCurrentIndex(fidx)
 
     def _caret_paras(self):
         sel = self.canvas.selection()

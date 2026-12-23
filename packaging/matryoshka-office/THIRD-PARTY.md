@@ -35,3 +35,15 @@ LibreOffice не является основой редактора и не вы
 Исходники vendor-пакетов: PyPI, версии зафиксированы в `build-deb.sh`.
 
 Телеметрии нет: офис сам никуда не обращается. Адрес нейросети используется только по кнопке «Выполнить».
+
+## Открытые шрифты в комплекте
+
+Тексты лицензий лежат в каталоге `matryoshka_office/fonts/licenses/`.
+
+| Семейство | Назначение | Лицензия | Первоисточник |
+|---|---|---|---|
+| Liberation Sans, Liberation Serif, Liberation Mono | основные открытые шрифты с кириллицей, метрически совместимы со стандартными гарнитурами без засечек, с засечками и моноширинной | SIL Open Font License 1.1 | https://github.com/liberationfonts/liberation-fonts/blob/main/LICENSE |
+| Carlito | открытый шрифт с кириллицей для документов по умолчанию | SIL Open Font License 1.1 | https://github.com/google/fonts/blob/main/ofl/carlito/OFL.txt |
+| PT Sans, PT Serif | открытые кириллические шрифты ParaType | SIL Open Font License 1.1 | https://github.com/google/fonts/blob/main/ofl/ptsans/OFL.txt, https://github.com/google/fonts/blob/main/ofl/ptserif/OFL.txt |
+| DejaVu Sans, DejaVu Serif, DejaVu Sans Mono | открытые шрифты с кириллицей, математикой и расширенными символами | Bitstream Vera / DejaVu License (изменения DejaVu — общественное достояние) | https://github.com/dejavu-fonts/dejavu-fonts/blob/master/LICENSE |
+| Bitstream Vera (в составе reportlab) | встроенный открытый шрифт библиотеки reportlab | Bitstream Vera Fonts License | https://github.com/dejavu-fonts/dejavu-fonts/blob/master/LICENSE |

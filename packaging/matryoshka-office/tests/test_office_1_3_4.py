@@ -29,7 +29,7 @@ def _app():
 
 class TestWebChatCore(unittest.TestCase):
     def test_version_and_sites(self):
-        self.assertEqual(__version__, "1.3.5")
+        self.assertEqual(__version__, "1.3.6")
         ids = [s["id"] for s in webchat.SITES]
         self.assertIn("gemini", ids)
         self.assertEqual(ids[0], "gemini")

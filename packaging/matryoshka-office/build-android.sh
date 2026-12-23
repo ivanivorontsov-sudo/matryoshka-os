@@ -30,6 +30,11 @@ SRC="$APP/app/src/main/python/matryoshka_office"
 rm -rf "$APP/app/src/main/python"
 mkdir -p "$SRC"
 cp "$HERE"/matryoshka_office/*.py "$SRC/"
+mkdir -p "$SRC/fonts/licenses" "$APP/app/src/main/assets/www/fonts/licenses"
+cp "$HERE"/matryoshka_office/fonts/*.ttf "$SRC/fonts/"
+cp "$HERE"/matryoshka_office/fonts/licenses/*.txt "$SRC/fonts/licenses/"
+cp "$HERE"/matryoshka_office/fonts/*.ttf "$APP/app/src/main/assets/www/fonts/"
+cp "$HERE"/matryoshka_office/fonts/licenses/*.txt "$APP/app/src/main/assets/www/fonts/licenses/"
 VENV_PIP=${OFFICE_PACK_VENV:-/workspace/office-pack-venv}/bin/pip
 if [ ! -x "$VENV_PIP" ]; then
   VENV_PIP="python3 -m pip"

@@ -49,7 +49,8 @@ def new_letter_bytes():
         section.bottom_margin = Mm(15)
     buf = io.BytesIO()
     doc.save(buf)
-    return buf.getvalue()
+    from .fonts import sanitize_ooxml_fonts
+    return sanitize_ooxml_fonts(buf.getvalue(), "letter")
 
 
 class Letter:

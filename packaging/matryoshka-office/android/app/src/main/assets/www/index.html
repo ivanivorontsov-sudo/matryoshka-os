@@ -17,7 +17,23 @@
   --line:#E6D9CE;
 }
 * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); font-family:"Noto Sans","Roboto","Liberation Sans",sans-serif; }
+@font-face { font-family:"Liberation Sans"; src:url("fonts/LiberationSans-Regular.ttf"); font-weight:400; font-style:normal; }
+@font-face { font-family:"Liberation Sans"; src:url("fonts/LiberationSans-Bold.ttf"); font-weight:700; font-style:normal; }
+@font-face { font-family:"Liberation Sans"; src:url("fonts/LiberationSans-Italic.ttf"); font-weight:400; font-style:italic; }
+@font-face { font-family:"Liberation Serif"; src:url("fonts/LiberationSerif-Regular.ttf"); font-weight:400; font-style:normal; }
+@font-face { font-family:"Liberation Serif"; src:url("fonts/LiberationSerif-Bold.ttf"); font-weight:700; font-style:normal; }
+@font-face { font-family:"Liberation Serif"; src:url("fonts/LiberationSerif-Italic.ttf"); font-weight:400; font-style:italic; }
+@font-face { font-family:"Liberation Mono"; src:url("fonts/LiberationMono-Regular.ttf"); font-weight:400; font-style:normal; }
+@font-face { font-family:"Carlito"; src:url("fonts/Carlito-Regular.ttf"); font-weight:400; font-style:normal; }
+@font-face { font-family:"Carlito"; src:url("fonts/Carlito-Bold.ttf"); font-weight:700; font-style:normal; }
+@font-face { font-family:"PT Sans"; src:url("fonts/PTSans-Regular.ttf"); font-weight:400; font-style:normal; }
+@font-face { font-family:"PT Sans"; src:url("fonts/PTSans-Bold.ttf"); font-weight:700; font-style:normal; }
+@font-face { font-family:"PT Serif"; src:url("fonts/PTSerif-Regular.ttf"); font-weight:400; font-style:normal; }
+@font-face { font-family:"PT Serif"; src:url("fonts/PTSerif-Bold.ttf"); font-weight:700; font-style:normal; }
+@font-face { font-family:"DejaVu Sans"; src:url("fonts/DejaVuSans.ttf"); font-weight:400; font-style:normal; }
+@font-face { font-family:"DejaVu Serif"; src:url("fonts/DejaVuSerif.ttf"); font-weight:400; font-style:normal; }
+@font-face { font-family:"DejaVu Sans Mono"; src:url("fonts/DejaVuSansMono.ttf"); font-weight:400; font-style:normal; }
+html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); font-family:"Liberation Sans","PT Sans","DejaVu Sans",sans-serif; }
 body { display:flex; flex-direction:column; overflow:hidden; }
 header { background:var(--bar); color:#FFF8EE; flex-shrink:0; box-shadow:0 2px 8px rgba(42,15,20,0.22); z-index:20; }
 .topbar { display:flex; align-items:center; gap:6px; padding:6px 8px; }
@@ -680,7 +696,7 @@ const Office = {
       title.textContent = "Инструменты · Письмо";
       box.innerHTML =
         "<details class='tgroup' open><summary>Шрифт и цвет</summary><div class='tbody'>" +
-          "<div class='trow'><select id='lfName'><option>Liberation Serif</option><option>Liberation Sans</option><option>DejaVu Sans</option><option>Arial</option><option>Times New Roman</option></select>" +
+          "<div class='trow'><select id='lfName'><option>Liberation Serif</option><option>Liberation Sans</option><option>Liberation Mono</option><option>Carlito</option><option>PT Serif</option><option>PT Sans</option><option>DejaVu Sans</option><option>DejaVu Serif</option><option>DejaVu Sans Mono</option></select>" +
           "<input id='lfSize' type='number' value='12' min='8' max='72'><input id='lfColor' type='color' value='#221619' style='max-width:44px;padding:2px'></div>" +
           "<div class='trow'><button class='tbtn gold' onclick='Office.applyLetterFont()'>Применить к абзацу</button></div>" +
         "</div></details>" +

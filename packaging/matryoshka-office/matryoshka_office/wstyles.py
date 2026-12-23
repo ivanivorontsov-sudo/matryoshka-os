@@ -36,21 +36,37 @@ def on(el):
 FONT_SUBST = {
     "calibri": "Carlito",
     "calibri light": "Carlito",
-    "cambria": "Caladea",
-    "cambria math": "Caladea",
+    "candara": "Carlito",
+    "corbel": "Carlito",
+    "cambria": "PT Serif",
+    "cambria math": "DejaVu Serif",
+    "constantia": "PT Serif",
     "times new roman": "Liberation Serif",
     "times": "Liberation Serif",
     "arial": "Liberation Sans",
+    "arial black": "Liberation Sans",
+    "arial narrow": "Liberation Sans",
     "helvetica": "Liberation Sans",
     "courier new": "Liberation Mono",
     "courier": "Liberation Mono",
-    "segoe ui": "Noto Sans",
-    "verdana": "DejaVu Sans",
+    "consolas": "Liberation Mono",
+    "lucida console": "Liberation Mono",
+    "segoe ui": "Liberation Sans",
     "tahoma": "DejaVu Sans",
-    "georgia": "Noto Serif",
-    "garamond": "Noto Serif",
+    "verdana": "DejaVu Sans",
+    "trebuchet ms": "PT Sans",
+    "comic sans ms": "PT Sans",
+    "impact": "Liberation Sans",
+    "century gothic": "PT Sans",
+    "franklin gothic medium": "Liberation Sans",
+    "georgia": "PT Serif",
+    "garamond": "PT Serif",
+    "palatino linotype": "PT Serif",
+    "book antiqua": "PT Serif",
+    "lucida sans unicode": "DejaVu Sans",
     "symbol": "DejaVu Sans",
     "wingdings": "DejaVu Sans",
+    "webdings": "DejaVu Sans",
 }
 
 HIGHLIGHT = {
@@ -89,7 +105,7 @@ class Styles:
                         self.default_para = sid
                     elif st.get(w("type")) == "table":
                         self.default_table = sid
-        self.theme_fonts = {"minor": "Calibri", "major": "Calibri Light"}
+        self.theme_fonts = {"minor": "Carlito", "major": "Carlito"}
         theme = letter.xml("word/theme/theme1.xml")
         if theme is not None:
             for key, tag in (("minor", "minorFont"), ("major", "majorFont")):

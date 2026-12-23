@@ -57,6 +57,7 @@ export PYTHONPATH="$HERE${PYTHONPATH:+:$PYTHONPATH}"
 (
   cd "$WIN"
   "$PY" -m nsist --no-makensis installer.cfg
+  rm -f build/pkgs/reportlab/fonts/_a______.* build/pkgs/reportlab/fonts/_ab_____.* build/pkgs/reportlab/fonts/_abi____.* build/pkgs/reportlab/fonts/_ai_____.* build/pkgs/reportlab/fonts/_eb_____.* build/pkgs/reportlab/fonts/_ebi____.* build/pkgs/reportlab/fonts/_ei_____.* build/pkgs/reportlab/fonts/_er_____.* build/pkgs/reportlab/fonts/cob_____.* build/pkgs/reportlab/fonts/cobo____.* build/pkgs/reportlab/fonts/com_____.* build/pkgs/reportlab/fonts/coo_____.* build/pkgs/reportlab/fonts/sy______.* build/pkgs/reportlab/fonts/zd______.* build/pkgs/reportlab/fonts/zx______.* build/pkgs/reportlab/fonts/zy______.*
   "$PY" set_exe_icon.py matryoshka-office.ico build/bin/*.exe
   makensis build/installer.nsi
 )

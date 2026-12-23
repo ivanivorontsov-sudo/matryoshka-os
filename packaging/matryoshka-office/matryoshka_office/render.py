@@ -256,8 +256,8 @@ def _paint_markup(p, page, engine):
         else:
             entries.append((y, None, "ins", author, "Вставлено: «%s»" % text[:120]))
     entries.sort(key=lambda e: e[0])
-    f_head, fm_head = qfont("Noto Sans", 7.5, True)
-    f_body, fm_body = qfont("Noto Sans", 7.5)
+    f_head, fm_head = qfont("Liberation Sans", 7.5, True)
+    f_body, fm_body = qfont("Liberation Sans", 7.5)
     cursor = 0.0
     for y, ax, kind, author, text in entries:
         lines = _wrap(fm_body, text, width - 10)

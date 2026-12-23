@@ -45,6 +45,8 @@ def ensure_qt():
         if not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"):
             os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
         _APP = QApplication([])
+    from . import fonts as F
+    F.register_qt_fonts()
     if _MEASURE is None:
         img = QImage(8, 8, QImage.Format.Format_ARGB32)
         img.setDotsPerMeterX(2835)
@@ -54,6 +56,7 @@ def ensure_qt():
 
 
 def qfont(family, size, bold=False, italic=False):
+    family = real_family(family)
     key = (family, round(size, 2), bool(bold), bool(italic))
     hit = _FONTS.get(key)
     if hit is not None:

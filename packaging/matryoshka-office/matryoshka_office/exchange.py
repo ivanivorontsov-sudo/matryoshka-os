@@ -149,15 +149,8 @@ def export_odt(doc, path):
 
 
 def _font():
-    candidates = [
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-        "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",
-        "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
-    ]
-    for path in candidates:
-        if os.path.exists(path):
-            return path
-    raise RuntimeError("нет шрифта с кириллицей для PDF")
+    from .fonts import find_pdf_font
+    return find_pdf_font()
 
 
 def _pdf_letter(c, doc):

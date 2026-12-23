@@ -15,6 +15,10 @@ install -d \
   "$R/usr/share/icons/hicolor/scalable/apps" \
   "$R/usr/share/doc/matryoshka-office"
 install -m644 "$HERE"/matryoshka_office/*.py "$R/usr/lib/matryoshka-office/matryoshka_office/"
+install -d "$R/usr/lib/matryoshka-office/matryoshka_office/fonts/licenses" "$R/usr/share/doc/matryoshka-office/fonts-licenses"
+install -m644 "$HERE"/matryoshka_office/fonts/*.ttf "$R/usr/lib/matryoshka-office/matryoshka_office/fonts/"
+install -m644 "$HERE"/matryoshka_office/fonts/licenses/*.txt "$R/usr/lib/matryoshka-office/matryoshka_office/fonts/licenses/"
+install -m644 "$HERE"/matryoshka_office/fonts/licenses/*.txt "$R/usr/share/doc/matryoshka-office/fonts-licenses/"
 install -m644 "$HERE/THIRD-PARTY.md" "$R/usr/share/doc/matryoshka-office/THIRD-PARTY.md"
 install -m644 "$HERE"/share/*.svg "$R/usr/share/icons/hicolor/scalable/apps/"
 python3 -m pip install --target "$R/usr/lib/matryoshka-office/vendor" --upgrade --no-deps \
