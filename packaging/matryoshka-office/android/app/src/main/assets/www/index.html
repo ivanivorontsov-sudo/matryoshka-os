@@ -41,6 +41,9 @@ table.sheet td input { border:0; border-radius:0; min-width:72px; padding:6px; f
 #autosaveBox.show { display:block; }
 #autosaveBox label { display:block; margin:6px 0; }
 #autosaveBox input[type=number] { width:88px; padding:6px; border-radius:8px; border:0; }
+#aiBox { display:none; background:var(--bar); padding:10px; }
+#aiBox.show { display:block; }
+#aiBox select, #aiBox textarea { width:100%; box-sizing:border-box; border-radius:8px; border:0; padding:8px; margin:6px 0; }
 </style>
 </head>
 <body>
@@ -53,6 +56,7 @@ table.sheet td input { border:0; border-radius:0; min-width:72px; padding:6px; f
     <button onclick="Office.callAction('redo')">Повторить</button>
     <button onclick="Office.toggleFind()">Найти</button>
     <button onclick="Office.openAutosave()">Автосохранение</button>
+    <button class="gold" onclick="Office.toggleAi()">ИИ-чат</button>
   </div>
   <div id="findbar">
     <input id="findWhat" placeholder="Найти">
@@ -69,6 +73,17 @@ table.sheet td input { border:0; border-radius:0; min-width:72px; padding:6px; f
       <button onclick="Office.openAutosave()">Закрыть</button>
     </div>
     <div style="font-size:12px;color:#E8C9A0;margin-top:6px">Новый документ без файла пишется в черновик. Окно выбора файла само не открывается.</div>
+  </div>
+  <div id="aiBox">
+    <div>Веб-чат ИИ (Google Gemini и др.)</div>
+    <select id="aiSite"></select>
+    <textarea id="aiPrompt" rows="3" placeholder="Опишите правку документа или вставьте JSON-ответ…"></textarea>
+    <div class="row">
+      <button class="gold" onclick="Office.sendAi()">Отправить в веб-чат</button>
+      <button onclick="Office.openAiBrowser()">Открыть браузер</button>
+      <button onclick="Office.grabAi()">Забрать JSON</button>
+      <button onclick="Office.toggleAi()">Закрыть</button>
+    </div>
   </div>
   <div id="status"></div>
 </header>
@@ -95,6 +110,11 @@ const Office = {
   autosaveTimer: null,
   autosaveWait: null,
   autosave: {mode: "change", interval: 30},
+  aiSites: [],
+  aiCaptureJs: "",
+  aiStep: 0,
+  aiTask: "",
+  aiHistory: [],
   call: function(method, args) {
     const payload = JSON.stringify(args || {});
     if (window.OfficeBridge && OfficeBridge.call) {
@@ -230,6 +250,80 @@ const Office = {
     }
     this.say("Сохранено" + (data.name ? ": " + data.name : ""));
   },
+  loadAiSites: function() {
+    try {
+      const res = this.call("ai_sites");
+      if (!res || !res.ok || !res.data) return;
+      this.aiSites = res.data.sites || [];
+      this.aiCaptureJs = res.data.capture_js || "";
+      const sel = document.getElementById("aiSite");
+      sel.innerHTML = "";
+      this.aiSites.forEach(function(item) {
+        if (!item.url) return;
+        const opt = document.createElement("option");
+        opt.value = item.url;
+        opt.textContent = item.name;
+        sel.appendChild(opt);
+      });
+    } catch (e) {}
+  },
+  toggleAi: function() {
+    if (!this.aiSites.length) this.loadAiSites();
+    document.getElementById("aiBox").classList.toggle("show");
+  },
+  openAiBrowser: function() {
+    if (!this.aiSites.length) this.loadAiSites();
+    const url = document.getElementById("aiSite").value || "https://gemini.google.com/app";
+    if (window.OfficeBridge && OfficeBridge.openWebChat) {
+      OfficeBridge.openWebChat(url, this.aiCaptureJs);
+    }
+  },
+  grabAi: function() {
+    if (window.OfficeBridge && OfficeBridge.webChatGrab) {
+      OfficeBridge.webChatGrab(this.aiCaptureJs);
+    }
+  },
+  sendAi: function() {
+    if (!this.aiSites.length) this.loadAiSites();
+    const text = (document.getElementById("aiPrompt").value || "").trim();
+    if (!text) { this.say("введите задачу для ИИ"); return; }
+    if (text.charAt(0) === "{" || text.slice(0, 3) === "```") {
+      this.onAiReply(text);
+      return;
+    }
+    this.aiStep = 0;
+    this.aiTask = text;
+    this.aiHistory = [];
+    const built = this.call("ai_prompt", {prompt: text, step: 0, history: []});
+    if (!built || !built.ok) { this.say((built && built.error) || "ошибка подготовки запроса"); return; }
+    const url = document.getElementById("aiSite").value || "https://gemini.google.com/app";
+    if (window.OfficeBridge && OfficeBridge.webChatSend) {
+      this.say("Отправляю запрос в веб-чат…");
+      OfficeBridge.webChatSend(url, built.data.prompt, this.aiCaptureJs);
+    }
+  },
+  onAiReply: function(reply) {
+    const res = this.call("ai_apply", {reply: reply});
+    if (!res || !res.ok) { this.say((res && res.error) || "не удалось применить ответ"); return; }
+    if (res.data && res.data.view) {
+      this.data = res.data.view;
+      this.render();
+      this.scheduleAutosave();
+    }
+    this.say((res.data && res.data.say) || ("применено: " + ((res.data && res.data.applied) || 0)));
+    if (res.data && res.data.done === false && this.aiStep < 7 && (res.data.applied || 0) > 0 && window.OfficeBridge && OfficeBridge.webChatSend) {
+      this.aiStep += 1;
+      this.aiHistory.push("Шаг " + this.aiStep + ": применено " + res.data.applied);
+      const next = this.call("ai_prompt", {prompt: this.aiTask, step: this.aiStep, history: this.aiHistory});
+      if (next && next.ok) {
+        const url = document.getElementById("aiSite").value || "https://gemini.google.com/app";
+        OfficeBridge.webChatSend(url, next.data.prompt, this.aiCaptureJs);
+      }
+    }
+  },
+  onAiError: function(err) {
+    this.say(err || "ошибка веб-чата");
+  },
   callAction: function(method, args) {
     this.apply(this.call(method, args || {}));
   },
@@ -356,6 +450,7 @@ const Office = {
 };
 window.Office = Office;
 Office.loadAutosave();
+Office.loadAiSites();
 </script>
 </body>
 </html>

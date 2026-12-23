@@ -1663,6 +1663,8 @@ def launch(argv=None):
         print(report)
         return 0
     _set_windows_app_id()
+    if QApplication.instance() is None:
+        QApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts, True)
     app = QApplication.instance() or QApplication(argv)
     app.setFont(font())
     app.setApplicationName("Матрёшка Офис")

@@ -16,6 +16,7 @@ import urllib.request
 from urllib.parse import urlparse
 
 PROVIDERS = [
+    {"id": "webchat", "name": "Веб-чат ИИ (Gemini, DeepSeek, ChatGPT…)", "type": "webchat", "base": "", "model": "", "key": "", "keyless": True},
     {"id": "ollama", "name": "Ollama (локально, без ключа)", "type": "openai", "base": "http://127.0.0.1:11434/v1", "model": "qwen2.5-coder:7b", "key": ""},
     {"id": "deepseek", "name": "DeepSeek API", "type": "openai", "base": "https://api.deepseek.com/v1", "model": "deepseek-chat", "key": ""},
     {"id": "qwen", "name": "Qwen (DashScope)", "type": "openai", "base": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", "model": "qwen-plus", "key": ""},
@@ -27,16 +28,20 @@ PROVIDERS = [
 ]
 
 SITES = [
+    {"id": "gemini", "name": "Google Gemini", "url": "https://gemini.google.com/app"},
     {"id": "deepseek", "name": "DeepSeek", "url": "https://chat.deepseek.com/"},
-    {"id": "qwen", "name": "Qwen", "url": "https://chat.qwen.ai/"},
-    {"id": "gigachat", "name": "GigaChat", "url": "https://giga.chat/"},
     {"id": "chatgpt", "name": "ChatGPT", "url": "https://chatgpt.com/"},
-    {"id": "alice", "name": "Алиса (Яндекс)", "url": "https://alice.yandex.ru/"},
-    {"id": "grok", "name": "Grok", "url": "https://grok.com/"},
+    {"id": "qwen", "name": "Qwen Chat", "url": "https://chat.qwen.ai/"},
     {"id": "claude", "name": "Claude", "url": "https://claude.ai/new"},
+    {"id": "grok", "name": "Grok", "url": "https://grok.com/"},
+    {"id": "gigachat", "name": "GigaChat", "url": "https://giga.chat/"},
+    {"id": "alice", "name": "Алиса (Яндекс)", "url": "https://alice.yandex.ru/"},
     {"id": "mistral", "name": "Mistral Le Chat", "url": "https://chat.mistral.ai/chat"},
+    {"id": "perplexity", "name": "Perplexity", "url": "https://www.perplexity.ai/"},
+    {"id": "duckai", "name": "Duck.ai (без входа)", "url": "https://duck.ai/"},
+    {"id": "kimi", "name": "Kimi", "url": "https://www.kimi.com/"},
+    {"id": "custom", "name": "Свой адрес", "url": ""},
 ]
-
 CONF = os.path.join(os.path.expanduser("~"), ".config", "matryoshka", "office-ai.json")
 USER_AGENT = "MatryoshkaOffice/1.3 (+https://github.com/ivanivorontsov-sudo/matryoshka-os)"
 FREE_CHAIN = ("pollinations", "llm7")
@@ -254,7 +259,7 @@ class AiError(RuntimeError):
 
 
 def chain(settings, prov, everyone=False):
-    out = [prov]
+    out = [] if prov.get("type") == "webchat" else [prov]
     if settings is not None and not settings.get("fallback", True) and not everyone:
         return out
     if not everyone and not (prov.get("keyless") or prov.get("id") in FREE_CHAIN):
@@ -321,7 +326,7 @@ def check_report(rows):
 
 
 def load_settings():
-    base = {"prov": "pollinations", "providers": json.loads(json.dumps(PROVIDERS)), "site": "deepseek", "fallback": True}
+    base = {"prov": "pollinations", "providers": json.loads(json.dumps(PROVIDERS)), "site": "gemini", "fallback": True}
     os_settings = os.path.join(os.path.expanduser("~"), ".config", "matryoshka", "settings.json")
     if os.path.exists(os_settings):
         try:
@@ -352,6 +357,8 @@ def load_settings():
                 base["prov"] = saved["prov"]
             if saved.get("site"):
                 base["site"] = saved["site"]
+            if saved.get("custom_site_url"):
+                base["custom_site_url"] = saved["custom_site_url"]
             if "fallback" in saved:
                 base["fallback"] = bool(saved["fallback"])
         except Exception:

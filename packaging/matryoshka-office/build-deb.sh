@@ -73,7 +73,7 @@ Package: matryoshka-office
 Version: $VER
 Architecture: all
 Maintainer: Ivan Vorontsov <ivanivorontsov-sudo@users.noreply.github.com>
-Depends: python3, python3-pyqt6, python3-pyqt6.qtcharts, python3-lxml, python3-docx, python3-openpyxl, python3-olefile, python3-odf, python3-pil, python3-reportlab, python3-xlrd, python3-xlwt, python3-numpy, python3-scipy, python3-dateutil, python3-regex, python3-tqdm, python3-cryptography
+Depends: python3, python3-pyqt6, python3-pyqt6.qtcharts, python3-pyqt6.qtwebengine, python3-lxml, python3-docx, python3-openpyxl, python3-olefile, python3-odf, python3-pil, python3-reportlab, python3-xlrd, python3-xlwt, python3-numpy, python3-scipy, python3-dateutil, python3-regex, python3-tqdm, python3-cryptography
 Section: editors
 Priority: optional
 Description: Matryoshka office: documents, spreadsheets, slides

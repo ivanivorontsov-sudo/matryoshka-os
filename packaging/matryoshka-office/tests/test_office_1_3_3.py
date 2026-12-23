@@ -33,7 +33,7 @@ def _letter_text(path):
 
 class SettingsTests(unittest.TestCase):
     def test_version(self):
-        self.assertEqual(__version__, "1.3.3")
+        self.assertEqual(__version__, "1.3.4")
 
     def test_defaults_and_persist(self):
         if os.path.exists(autosave.settings_path()):

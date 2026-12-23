@@ -3,10 +3,18 @@ package su.matryoshka.office
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.OpenableColumns
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.LinearLayout
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import com.chaquo.python.Python
@@ -16,9 +24,18 @@ import java.io.File
 
 class MainActivity : AppCompatActivity() {
     private lateinit var web: WebView
+    private lateinit var aiWeb: WebView
+    private lateinit var aiPanel: LinearLayout
     private var pendingName = "документ.docx"
     private var lastUri: Uri? = null
     private var savedState: Bundle? = null
+    private var aiCaptureJs = ""
+    private var aiPendingPrompt: String? = null
+    private var aiPolling = false
+    private var aiPrevText = ""
+    private var aiSameTicks = 0
+    private var aiStartMs = 0L
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     private val openDoc = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -54,8 +71,53 @@ class MainActivity : AppCompatActivity() {
         }
         savedState = savedInstanceState
         lastUri = savedInstanceState?.getString("lastUri")?.let { Uri.parse(it) }
+
+        val root = FrameLayout(this)
         web = WebView(this)
-        setContentView(web)
+        root.addView(web, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+
+        aiPanel = LinearLayout(this)
+        aiPanel.orientation = LinearLayout.VERTICAL
+        aiPanel.visibility = View.GONE
+        val bar = LinearLayout(this)
+        bar.orientation = LinearLayout.HORIZONTAL
+        bar.setBackgroundColor(0xFF4A1520.toInt())
+        val backBtn = Button(this)
+        backBtn.text = "К документу"
+        backBtn.setOnClickListener {
+            aiPolling = false
+            aiPanel.visibility = View.GONE
+        }
+        val grabBtn = Button(this)
+        grabBtn.text = "Забрать JSON"
+        grabBtn.setOnClickListener { grabFromAiWeb() }
+        bar.addView(backBtn)
+        bar.addView(grabBtn)
+        aiPanel.addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        aiWeb = WebView(this)
+        aiWeb.settings.javaScriptEnabled = true
+        aiWeb.settings.domStorageEnabled = true
+        aiWeb.settings.userAgentString = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+        val cm = CookieManager.getInstance()
+        cm.setAcceptCookie(true)
+        cm.setAcceptThirdPartyCookies(aiWeb, true)
+        aiWeb.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView?, url: String?) {
+                if (aiCaptureJs.isNotBlank()) {
+                    aiWeb.evaluateJavascript(aiCaptureJs, null)
+                }
+                val pending = aiPendingPrompt
+                if (pending != null) {
+                    aiPendingPrompt = null
+                    mainHandler.postDelayed({ dispatchAiPrompt(pending) }, 1200)
+                }
+            }
+        }
+        aiPanel.addView(aiWeb, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        root.addView(aiPanel, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        setContentView(root)
+
         web.settings.javaScriptEnabled = true
         web.settings.allowFileAccess = true
         web.settings.domStorageEnabled = true
@@ -96,6 +158,78 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun dispatchAiPrompt(prompt: String) {
+        val js = aiCaptureJs + "\nwindow.__pp.acceptGuest();\nwindow.__pp.mark(" + JSONObject.quote(prompt) + ");\nwindow.__pp.send(" + JSONObject.quote(prompt) + ");"
+        aiWeb.evaluateJavascript(js) { res ->
+            if (res != null && res.contains("noinput")) {
+                aiPolling = false
+                web.evaluateJavascript("Office.onAiError(" + JSONObject.quote("Поле ввода не найдено. Войдите в аккаунт в открытом веб-чате и повторите.") + ")", null)
+                return@evaluateJavascript
+            }
+            aiPolling = true
+            aiPrevText = ""
+            aiSameTicks = 0
+            aiStartMs = System.currentTimeMillis()
+            scheduleAiPoll()
+        }
+    }
+
+    private fun scheduleAiPoll() {
+        if (!aiPolling) return
+        if (System.currentTimeMillis() - aiStartMs > 180000L) {
+            aiPolling = false
+            web.evaluateJavascript("Office.onAiError(" + JSONObject.quote("Веб-чат не ответил за 180 с.") + ")", null)
+            return
+        }
+        mainHandler.postDelayed({
+            if (!aiPolling) return@postDelayed
+            aiWeb.evaluateJavascript("window.__pp ? window.__pp.poll() : ''") { raw ->
+                if (!aiPolling) return@evaluateJavascript
+                try {
+                    val decoded = JSONObject("{\"v\":" + (raw ?: "\"\"") + "}").optString("v")
+                    if (decoded.isNotBlank()) {
+                        val info = JSONObject(decoded)
+                        val text = info.optString("text")
+                        val busy = info.optBoolean("busy")
+                        val hasJson = text.contains("{") || text.contains("}")
+                        if (text.isNotBlank() && !busy && hasJson && text == aiPrevText) {
+                            aiSameTicks++
+                            if (aiSameTicks >= 2) {
+                                aiPolling = false
+                                aiPanel.visibility = View.GONE
+                                web.evaluateJavascript("Office.onAiReply(" + JSONObject.quote(text) + ")", null)
+                                return@evaluateJavascript
+                            }
+                        } else {
+                            aiSameTicks = 0
+                        }
+                        aiPrevText = text
+                    }
+                } catch (_: Exception) {
+                }
+                scheduleAiPoll()
+            }
+        }, 800)
+    }
+
+    private fun grabFromAiWeb() {
+        val js = aiCaptureJs + "\nwindow.__pp ? window.__pp.grab() : ''"
+        aiWeb.evaluateJavascript(js) { raw ->
+            try {
+                val decoded = JSONObject("{\"v\":" + (raw ?: "\"\"") + "}").optString("v")
+                val info = JSONObject(decoded)
+                val text = info.optString("text")
+                aiPolling = false
+                aiPanel.visibility = View.GONE
+                if (text.isNotBlank()) {
+                    web.evaluateJavascript("Office.onAiReply(" + JSONObject.quote(text) + ")", null)
+                }
+            } catch (_: Exception) {
+                aiPanel.visibility = View.GONE
+            }
+        }
+    }
+
     inner class Bridge {
         @JavascriptInterface
         fun call(method: String, payload: String): String {
@@ -103,6 +237,38 @@ class MainActivity : AppCompatActivity() {
                 .getModule("matryoshka_office.mobileapi")
                 .callAttr("dispatch", method, payload)
                 .toString()
+        }
+
+        @JavascriptInterface
+        fun openWebChat(url: String, captureJs: String) {
+            aiCaptureJs = captureJs
+            runOnUiThread {
+                aiPanel.visibility = View.VISIBLE
+                if (url.isNotBlank() && aiWeb.url != url) {
+                    aiWeb.loadUrl(url)
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun webChatSend(url: String, prompt: String, captureJs: String) {
+            aiCaptureJs = captureJs
+            runOnUiThread {
+                aiPanel.visibility = View.VISIBLE
+                val current = aiWeb.url ?: ""
+                if (url.isNotBlank() && !current.startsWith(url.substringBefore("?"))) {
+                    aiPendingPrompt = prompt
+                    aiWeb.loadUrl(url)
+                } else {
+                    dispatchAiPrompt(prompt)
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun webChatGrab(captureJs: String) {
+            aiCaptureJs = captureJs
+            runOnUiThread { grabFromAiWeb() }
         }
 
         @JavascriptInterface

@@ -18,7 +18,7 @@ command -v makensis >/dev/null || { echo "нужен пакет nsis (makensis)"
 WHEELS="$WIN/wheels"
 rm -rf "$WHEELS"
 mkdir -p "$WHEELS"
-PKGS="PyQt6 PyQt6-Qt6 PyQt6-sip certifi python-docx openpyxl python-pptx==1.0.2 XlsxWriter==3.3.1 lxml formulas==1.3.4 schedula==1.6.15 numpy scipy numpy-financial==1.0.0 Pillow reportlab olefile xlrd xlwt oletools==0.60.2 pyparsing pcodedmp==1.2.6 colorclass==2.2.2 msoffcrypto-tool==6.1.0 cryptography cffi pycparser python-dateutil regex tqdm et-xmlfile typing_extensions defusedxml six chardet charset-normalizer pytz tzdata colorama click easygui"
+PKGS="PyQt6 PyQt6-Qt6 PyQt6-sip PyQt6-WebEngine PyQt6-WebEngine-Qt6 certifi python-docx openpyxl python-pptx==1.0.2 XlsxWriter==3.3.1 lxml formulas==1.3.4 schedula==1.6.15 numpy scipy numpy-financial==1.0.0 Pillow reportlab olefile xlrd xlwt oletools==0.60.2 pyparsing pcodedmp==1.2.6 colorclass==2.2.2 msoffcrypto-tool==6.1.0 cryptography cffi pycparser python-dateutil regex tqdm et-xmlfile typing_extensions defusedxml six chardet charset-normalizer pytz tzdata colorama click easygui"
 "$PIP" download --dest "$WHEELS" --platform win_amd64 --python-version 312 --implementation cp --abi cp312 --only-binary=:all: $PKGS
 "$PIP" wheel odfpy -w "$WHEELS"
 LIST=$(WHEELS="$WHEELS" "$PY" - <<'PY'

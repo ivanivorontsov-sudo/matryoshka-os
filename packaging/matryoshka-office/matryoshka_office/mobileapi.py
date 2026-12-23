@@ -53,7 +53,7 @@ def dispatch(method, payload="{}"):
             _REDO.clear()
             if len(_UNDO) > 40:
                 _UNDO.pop(0)
-        if isinstance(data, dict) and "kind" not in data and _DOC is not None and method not in ("write_temp", "default_name", "autosave_settings", "set_autosave_settings", "autosave", "mark_saved", "mark_dirty", "save_state"):
+        if isinstance(data, dict) and "kind" not in data and _DOC is not None and method not in ("write_temp", "default_name", "autosave_settings", "set_autosave_settings", "autosave", "mark_saved", "mark_dirty", "save_state", "ai_sites", "ai_prompt", "ai_apply"):
             data = _view(data.get("message", ""))
         return json.dumps({"ok": True, "data": data}, ensure_ascii=False, default=str)
     except Exception as exc:
@@ -310,6 +310,57 @@ def save_state(_args):
     }
 
 
+def ai_sites(_args):
+    from . import webchat
+    return {"sites": webchat.SITES, "capture_js": webchat.CAPTURE_JS}
+
+
+def ai_prompt(args):
+    from . import webchat
+    from .session import Session
+    doc = _need()
+    sess = Session(doc, _PATH)
+    prompt = webchat.build_prompt(
+        sess,
+        args.get("prompt") or "",
+        step=int(args.get("step") or 0),
+        history=args.get("history") or [],
+    )
+    return {"prompt": prompt, "kind": _KIND}
+
+
+def ai_apply(args):
+    global _DIRTY
+    from . import tools, webchat
+    doc = _need()
+    step = webchat.parse_step(args.get("reply") or "", kind=_KIND)
+    actions = step.get("actions") or []
+    pre = _bytes() if actions else None
+    results = []
+    applied = 0
+    for act in actions:
+        tool, tool_args = act.get("tool"), act.get("args") or {}
+        try:
+            res = tools.apply(doc, tool, tool_args)
+            results.append({"tool": tool, "ok": True, "result": str(res)})
+            applied += 1
+        except Exception as exc:
+            results.append({"tool": tool, "ok": False, "result": "ошибка: %s" % exc})
+    if pre is not None and applied:
+        _UNDO.append(pre)
+        _REDO.clear()
+        if len(_UNDO) > 40:
+            _UNDO.pop(0)
+        _DIRTY = True
+    return {
+        "say": step.get("say") or "",
+        "done": bool(step.get("done", True)),
+        "applied": applied,
+        "results": results,
+        "view": _view(step.get("say") or ("применено правок: %d" % applied)),
+    }
+
+
 def undo(_args):
     global _DIRTY
     if not _UNDO:
@@ -474,4 +525,7 @@ _HANDLERS = {
     "mark_saved": mark_saved,
     "mark_dirty": mark_dirty,
     "save_state": save_state,
+    "ai_sites": ai_sites,
+    "ai_prompt": ai_prompt,
+    "ai_apply": ai_apply,
 }

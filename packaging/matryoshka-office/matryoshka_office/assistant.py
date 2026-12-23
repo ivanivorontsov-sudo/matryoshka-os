@@ -11,7 +11,7 @@ from PyQt6.QtWidgets import (
     QProgressBar, QPushButton, QSizePolicy, QTextBrowser, QTextEdit, QToolButton, QVBoxLayout, QWidget,
 )
 
-from . import ai, icons, quickedit
+from . import ai, icons, quickedit, webchat
 from . import theme as T
 
 LANGS = ("английский", "русский", "китайский", "немецкий", "французский", "испанский", "японский", "корейский")
@@ -157,6 +157,22 @@ class AiDock(QDockWidget):
         gear.clicked.connect(self._keys)
         row.addWidget(gear)
         layout.addLayout(row)
+        self.web_row = QWidget()
+        wrow = QHBoxLayout(self.web_row)
+        wrow.setContentsMargins(0, 0, 0, 0)
+        wrow.setSpacing(6)
+        self.web_site = QComboBox()
+        for site in webchat.SITES:
+            self.web_site.addItem(site["name"], site["id"])
+        widx = self.web_site.findData(self.settings.get("site") or webchat.DEFAULT_SITE)
+        self.web_site.setCurrentIndex(max(0, widx))
+        self.web_site.currentIndexChanged.connect(self._remember_site)
+        wrow.addWidget(self.web_site, 1)
+        self.web_open_btn = QPushButton("Веб-чат")
+        self.web_open_btn.setToolTip("Открыть встроенный браузер веб-чата (Google Gemini, DeepSeek, ChatGPT и др.)")
+        self.web_open_btn.clicked.connect(lambda: self.open_webchat())
+        wrow.addWidget(self.web_open_btn)
+        layout.addWidget(self.web_row)
         self.chips = QGridLayout()
         self.chips.setHorizontalSpacing(6)
         self.chips.setVerticalSpacing(6)
@@ -224,6 +240,12 @@ class AiDock(QDockWidget):
         self._busy_flag = False
         self._check_thread = None
         self._check_worker = None
+        self._webchat_win = None
+        self._web_step = 0
+        self._web_history = []
+        self._web_task = ""
+        self._web_stopped = False
+        self._sync_web_row()
         self._greet()
 
     @property
@@ -272,7 +294,8 @@ class AiDock(QDockWidget):
             self.input.setTextCursor(cur)
             self.status.setText("Допишите тему и нажмите «Выполнить».")
             return None
-        if action in quickedit.EDIT_ACTIONS:
+        prov = ai.provider(self.settings, self.prov.currentData())
+        if action in quickedit.EDIT_ACTIONS and prov.get("type") != "webchat":
             return self.quick_text(action, lang)
         text = prompt_for(action, kind, selected_text(self.window), lang)
         self.input.setPlainText(text)
@@ -428,9 +451,80 @@ class AiDock(QDockWidget):
         self._bubble("ai", "Готово: презентация из %d слайд%s по заголовкам документа открыта в новой вкладке." % (n, "а" if 1 < n % 10 < 5 and n // 10 != 1 else ("" if n % 10 == 1 and n != 11 else "ов")))
         return n
 
+    def _sync_web_row(self):
+        prov = ai.provider(self.settings, self.prov.currentData())
+        self.web_row.setVisible(prov.get("type") == "webchat")
+
     def _remember(self):
         self.settings["prov"] = self.prov.currentData()
         ai.save_settings(self.settings)
+        self._sync_web_row()
+
+    def _remember_site(self):
+        self.settings["site"] = self.web_site.currentData()
+        ai.save_settings(self.settings)
+        if self._webchat_win is not None and self._webchat_win.isVisible():
+            self._webchat_win.switch_site(self.settings["site"], custom_url=self.settings.get("custom_site_url") or "")
+
+    def open_webchat(self, site_id=None):
+        sid = site_id or self.web_site.currentData() or self.settings.get("site") or webchat.DEFAULT_SITE
+        if self._webchat_win is None:
+            self._webchat_win = webchat.create_window(self.window, sid, self.settings.get("custom_site_url") or "")
+            if self._webchat_win is None:
+                self._bubble("ai", "Встроенный браузер (PyQt6-WebEngine) не установлен. Открываю сайт в системном браузере.")
+                self.open_site(sid)
+                return None
+            self._webchat_win.reply_ready.connect(self._on_webchat_reply)
+            self._webchat_win.status_changed.connect(lambda msg: self.status.setText(msg))
+            self._webchat_win.failed.connect(self._on_webchat_failed)
+        else:
+            self._webchat_win.switch_site(sid, custom_url=self.settings.get("custom_site_url") or "")
+        self._webchat_win.show()
+        self._webchat_win.raise_()
+        return self._webchat_win
+
+    def _start_webchat_task(self, prompt):
+        sid = self.web_site.currentData() or self.settings.get("site") or webchat.DEFAULT_SITE
+        win = self.open_webchat(sid)
+        if win is None:
+            return None
+        self._web_step = 0
+        self._web_history = []
+        self._web_task = prompt
+        self._web_stopped = False
+        site = webchat.site_by_id(sid)
+        self._busy(True, "Веб-чат %s: отправляю запрос… Можно остановить." % site["name"])
+        full = webchat.build_prompt(self.session, prompt, step=0)
+        win.ask_webchat(full, site_id=sid, custom_url=self.settings.get("custom_site_url") or "")
+        return True
+
+    def _on_webchat_reply(self, reply, site_name):
+        kind = getattr(self.session.doc, "kind", None)
+        step_info = webchat.parse_step(reply, kind=kind)
+        self.handle_reply(reply, site_name)
+        info = getattr(self.session, "last_apply", {}) or {}
+        if (
+            self._busy_flag
+            and not self._web_stopped
+            and not step_info.get("done", True)
+            and self._web_step + 1 < webchat.MAX_STEPS
+            and info.get("asked", 0) > 0
+            and self._webchat_win is not None
+        ):
+            self._web_step += 1
+            summary = "применено: %d" % info.get("applied", 0)
+            if info.get("problems"):
+                summary += "; ошибки: " + "; ".join(info["problems"][:4])
+            self._web_history.append("Шаг %d: %s" % (self._web_step, summary))
+            self.status.setText("Веб-чат %s: шаг %d…" % (site_name, self._web_step + 1))
+            nxt = webchat.build_prompt(self.session, self._web_task, step=self._web_step, history=self._web_history)
+            self._webchat_win.ask_webchat(nxt, site_id=self.web_site.currentData())
+            return
+        self._busy(False, "Ответ получен из «%s»." % site_name)
+
+    def _on_webchat_failed(self, message):
+        self._busy(False, message)
+        self._bubble("ai", message)
 
     def _keys(self):
         dlg = QDialog(self)
@@ -464,9 +558,12 @@ class AiDock(QDockWidget):
             dlg.accept()
 
         ok.clicked.connect(save)
-        web = QPushButton("Открыть веб-чат в браузере")
-        web.clicked.connect(lambda: self.open_site(sites.currentData()))
+        web = QPushButton("Открыть встроенный веб-чат")
+        web.clicked.connect(lambda: self.open_webchat(sites.currentData()))
         form.addRow(web)
+        ext = QPushButton("Открыть веб-чат в системном браузере")
+        ext.clicked.connect(lambda: self.open_site(sites.currentData()))
+        form.addRow(ext)
         dlg.resize(520, 280)
         dlg.exec()
 
@@ -532,6 +629,8 @@ class AiDock(QDockWidget):
             self.handle_reply(text, "Вставленный ответ")
             return None
         prov = ai.provider(self.settings, self.prov.currentData())
+        if prov.get("type") == "webchat":
+            return self._start_webchat_task(text)
         self._cancel = threading.Event()
         self._busy(True, "Спрашиваю «%s»… Можно остановить." % (prov.get("name") or prov.get("id")))
         self._thread = QThread(self)
@@ -547,6 +646,9 @@ class AiDock(QDockWidget):
         return True
 
     def cancel_ask(self):
+        self._web_stopped = True
+        if self._webchat_win is not None:
+            self._webchat_win.stop_task()
         if self._cancel is not None:
             self._cancel.set()
         self.status.setText("Останавливаю запрос…")
@@ -607,6 +709,13 @@ class AiDock(QDockWidget):
         self._bubble("ai", text + "\n\nМожно открыть веб-чат (кнопка с ключом) и вставить его ответ JSON в поле.")
 
     def check(self):
+        prov = ai.provider(self.settings, self.prov.currentData())
+        if prov.get("type") == "webchat":
+            ok = webchat.webengine_available()
+            msg = "✓ Встроенный веб-чат доступен (Google Gemini и др.)." if ok else "✗ PyQt6-WebEngine не установлен — доступно открытие в системном браузере."
+            self.state.setText("● Веб-чат готов" if ok else "● системный браузер")
+            self._bubble("ai", msg, "Проверка")
+            return
         if self._check_thread is not None and self._check_thread.isRunning():
             return
         from .ui import CheckWorker
