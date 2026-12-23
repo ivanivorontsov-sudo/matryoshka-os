@@ -5,7 +5,6 @@ on:
     branches: ["main"]
     paths:
       - "index.html"
-      - "metrika.js"
       - "favicon.svg"
       - "robots.txt"
       - "sitemap.xml"
@@ -42,7 +41,6 @@ jobs:
         run: |
           mkdir -p _site
           cp index.html robots.txt sitemap.xml favicon.svg _site/
-          cp metrika.js _site/
           cp -R features download installation en _site/
           if [ -n "$INDEXNOW_KEY" ]; then
             case "$INDEXNOW_KEY" in *[!a-zA-Z0-9-]* ) echo "Invalid IndexNow key format"; exit 1;; esac
