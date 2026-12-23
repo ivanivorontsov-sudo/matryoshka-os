@@ -37,6 +37,10 @@ table.sheet td input { border:0; border-radius:0; min-width:72px; padding:6px; f
 #findbar { display:none; background:var(--bar); padding:8px 10px; }
 #findbar.show { display:flex; gap:6px; }
 #findbar input { flex:1; border-radius:8px; border:0; padding:8px; }
+#autosaveBox { display:none; background:var(--bar); padding:10px; }
+#autosaveBox.show { display:block; }
+#autosaveBox label { display:block; margin:6px 0; }
+#autosaveBox input[type=number] { width:88px; padding:6px; border-radius:8px; border:0; }
 </style>
 </head>
 <body>
@@ -48,11 +52,23 @@ table.sheet td input { border:0; border-radius:0; min-width:72px; padding:6px; f
     <button onclick="Office.callAction('undo')">Отменить</button>
     <button onclick="Office.callAction('redo')">Повторить</button>
     <button onclick="Office.toggleFind()">Найти</button>
+    <button onclick="Office.openAutosave()">Автосохранение</button>
   </div>
   <div id="findbar">
     <input id="findWhat" placeholder="Найти">
     <input id="findWith" placeholder="Заменить на">
     <button onclick="Office.replace()">Заменить</button>
+  </div>
+  <div id="autosaveBox">
+    <div>Автосохранение</div>
+    <label><input type="radio" name="asmode" value="change"> При изменении документа</label>
+    <label><input type="radio" name="asmode" value="interval"> Каждые <input id="asInterval" type="number" min="5" max="3600" value="30"> секунд</label>
+    <label><input type="radio" name="asmode" value="off"> Выключено</label>
+    <div class="row">
+      <button class="gold" onclick="Office.saveAutosaveSettings()">Готово</button>
+      <button onclick="Office.openAutosave()">Закрыть</button>
+    </div>
+    <div style="font-size:12px;color:#E8C9A0;margin-top:6px">Новый документ без файла пишется в черновик. Окно выбора файла само не открывается.</div>
   </div>
   <div id="status"></div>
 </header>
@@ -64,6 +80,7 @@ table.sheet td input { border:0; border-radius:0; min-width:72px; padding:6px; f
     <button class="card" onclick="Office.create('book')">Новая таблица</button>
     <button class="card" onclick="Office.create('deck')">Новая презентация</button>
     <button class="card" onclick="Office.open()">Открыть файл</button>
+    <button class="card" onclick="Office.openAutosave()">Автосохранение</button>
   </section>
   <section id="editor">
     <div id="letter"></div>
@@ -75,6 +92,9 @@ table.sheet td input { border:0; border-radius:0; min-width:72px; padding:6px; f
 const Office = {
   data: null,
   busy: false,
+  autosaveTimer: null,
+  autosaveWait: null,
+  autosave: {mode: "change", interval: 30},
   call: function(method, args) {
     const payload = JSON.stringify(args || {});
     if (window.OfficeBridge && OfficeBridge.call) {
@@ -93,6 +113,7 @@ const Office = {
     this.data = res.data;
     this.render();
     this.say(res.data.message || okMsg || "");
+    this.scheduleAutosave();
     return res.data;
   },
   showEditor: function() {
@@ -142,6 +163,77 @@ const Office = {
     if (!res || !res.ok) { this.say((res && res.error) || "не удалось сохранить"); return; }
     if (res.data) this.data = Object.assign(this.data || {}, res.data);
     this.say("сохранено" + (res.data && res.data.name ? ": " + res.data.name : ""));
+    try { this.call("mark_saved", {path: (res.data && res.data.path) || ""}); } catch (e) {}
+  },
+  loadAutosave: function() {
+    try {
+      const res = this.call("autosave_settings");
+      if (res && res.ok && res.data) this.autosave = res.data;
+    } catch (e) {}
+    const mode = this.autosave.mode || "change";
+    document.querySelectorAll("input[name=asmode]").forEach(function(el) { el.checked = el.value === mode; });
+    document.getElementById("asInterval").value = this.autosave.interval || 30;
+    this.armInterval();
+  },
+  openAutosave: function() {
+    this.loadAutosave();
+    document.getElementById("autosaveBox").classList.toggle("show");
+  },
+  saveAutosaveSettings: function() {
+    const picked = document.querySelector("input[name=asmode]:checked");
+    const mode = picked ? picked.value : "change";
+    const interval = parseInt(document.getElementById("asInterval").value, 10) || 30;
+    const res = this.call("set_autosave_settings", {mode: mode, interval: interval});
+    if (!res.ok) { this.say(res.error || "не удалось сохранить настройку"); return; }
+    this.autosave = res.data;
+    document.getElementById("autosaveBox").classList.remove("show");
+    this.armInterval();
+    this.say("Автосохранение: " + (this.autosave.mode === "off" ? "выключено" : (this.autosave.mode === "interval" ? ("каждые " + this.autosave.interval + " с") : "при изменении")));
+  },
+  armInterval: function() {
+    if (this.autosaveTimer) { clearInterval(this.autosaveTimer); this.autosaveTimer = null; }
+    if ((this.autosave.mode || "change") === "interval") {
+      const ms = Math.max(5, this.autosave.interval || 30) * 1000;
+      this.autosaveTimer = setInterval(function() { Office.runAutosave(); }, ms);
+    }
+  },
+  scheduleAutosave: function() {
+    if ((this.autosave.mode || "change") !== "change") return;
+    if (!document.getElementById("editor").classList.contains("show")) return;
+    if (this.autosaveWait) clearTimeout(this.autosaveWait);
+    this.autosaveWait = setTimeout(function() { Office.runAutosave(); }, 1500);
+  },
+  runAutosave: function() {
+    if ((this.autosave.mode || "change") === "off") return;
+    if (!document.getElementById("editor").classList.contains("show")) return;
+    this.say("Сохраняется…");
+    try {
+      if (window.OfficeBridge && OfficeBridge.autosave) {
+        const raw = OfficeBridge.autosave();
+        const res = typeof raw === "string" ? JSON.parse(raw) : raw;
+        this.onAutosaved(res);
+        return;
+      }
+      this.onAutosaved(this.call("autosave"));
+    } catch (e) {
+      this.say("Ошибка сохранения");
+    }
+  },
+  onAutosaved: function(res) {
+    if (!res || !res.ok) { this.say("Ошибка сохранения"); return; }
+    const data = res.data || {};
+    if (data.state === "off") {
+      this.say("Автосохранение выкл.");
+      return;
+    }
+    if (data.state === "clean") {
+      return;
+    }
+    if (data.draft) {
+      this.say("Черновик сохранён. Нажмите «Сохранить», чтобы выбрать файл.");
+      return;
+    }
+    this.say("Сохранено" + (data.name ? ": " + data.name : ""));
   },
   callAction: function(method, args) {
     this.apply(this.call(method, args || {}));
@@ -268,6 +360,7 @@ const Office = {
   }
 };
 window.Office = Office;
+Office.loadAutosave();
 </script>
 </body>
 </html>

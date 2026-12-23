@@ -358,6 +358,9 @@ class AiDock(QDockWidget):
                 target["session"].snapshot()
                 doc.set_cell(target["addr"], text, sheet=target.get("sheet"))
         self.window.refresh()
+        note = getattr(self.window, "note_edit", None)
+        if note is not None:
+            note()
         return True
 
     def quick_text(self, action, lang="английский"):
@@ -565,6 +568,9 @@ class AiDock(QDockWidget):
         if info.get("applied"):
             self._bubble("ai", say or "Готово.", who)
             self.window.refresh()
+            note = getattr(self.window, "note_edit", None)
+            if note is not None:
+                note()
             return
         target = self._target or {}
         text = quickedit.clean_text(say or reply)
@@ -581,6 +587,9 @@ class AiDock(QDockWidget):
             self._bubble("ai", say or "", who) if say else None
             self._offer_insert(text if info.get("plain") else "", reason)
             self.window.refresh()
+            note = getattr(self.window, "note_edit", None)
+            if note is not None:
+                note()
             return
         if info.get("plain"):
             self._bubble("ai", text, who)

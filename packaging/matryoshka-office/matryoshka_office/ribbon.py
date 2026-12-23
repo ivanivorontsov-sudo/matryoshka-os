@@ -325,6 +325,12 @@ class StatusPanel(QWidget):
         self.counters = QLabel("")
         self.counters.setObjectName("Counters")
         row.addWidget(self.counters)
+        self.save_state = QToolButton()
+        self.save_state.setObjectName("SaveState")
+        self.save_state.setAutoRaise(True)
+        self.save_state.setToolTip("Автосохранение: нажмите, чтобы сменить режим")
+        self.save_state.setText("Автосохранение")
+        row.addWidget(self.save_state)
         row.addSpacing(16)
         self.minus = QToolButton()
         self.minus.setText("−")
@@ -363,6 +369,9 @@ class StatusPanel(QWidget):
 
     def set_counters(self, text):
         self.counters.setText(text)
+
+    def set_save_state(self, text):
+        self.save_state.setText(text)
 
 
 def menu(parent, items):

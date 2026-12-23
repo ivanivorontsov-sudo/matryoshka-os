@@ -8,10 +8,10 @@ import sys
 from PyQt6.QtCore import QRectF, QSize, Qt, QObject, QThread, QTimer, pyqtSignal
 from PyQt6.QtGui import QAction, QBrush, QColor, QFont, QKeySequence, QPen, QTextCharFormat, QTextCursor
 from PyQt6.QtWidgets import (
-    QApplication, QComboBox, QDialog, QDockWidget, QFileDialog, QFormLayout, QFrame,
+    QApplication, QButtonGroup, QComboBox, QDialog, QDialogButtonBox, QDockWidget, QFileDialog, QFormLayout, QFrame,
     QGraphicsRectItem, QGraphicsScene, QGraphicsSimpleTextItem, QGraphicsView, QHBoxLayout,
-    QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox, QProgressBar, QPushButton, QScrollArea,
-    QSplitter, QStackedWidget, QStatusBar, QTabWidget, QTableWidget, QTableWidgetItem, QTextBrowser,
+    QInputDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox, QProgressBar, QPushButton, QRadioButton, QScrollArea,
+    QSplitter, QSpinBox, QStackedWidget, QStatusBar, QTabWidget, QTableWidget, QTableWidgetItem, QTextBrowser,
     QTextEdit, QToolBar, QToolButton, QVBoxLayout, QWidget,
 )
 
@@ -293,6 +293,9 @@ class BookView(Bound, QWidget):
             QMessageBox.warning(self, "Таблицы", str(exc))
             return
         self.reload()
+        note = getattr(self.window, "note_edit", None)
+        if note is not None:
+            note()
         if self.window.statusBar() and msg:
             self.window.statusBar().showMessage(str(msg), 6000)
 
@@ -803,6 +806,9 @@ class DeckView(Bound, QWidget):
         if index is not None:
             self.index = index
         self.reload()
+        note = getattr(self.window, "note_edit", None)
+        if note is not None:
+            note()
         if self.window.statusBar() and msg:
             self.window.statusBar().showMessage(str(msg), 6000)
 
@@ -856,6 +862,63 @@ class DeckView(Bound, QWidget):
         if self.loading or not target(self.session.doc).prs.slides:
             return
         target(self.session.doc).set_notes(self.index, self.notes.toPlainText())
+        note = getattr(self.window, "note_edit", None)
+        if note is not None:
+            note()
+
+
+class AutosaveDialog(QDialog):
+    def __init__(self, parent, settings):
+        super().__init__(parent)
+        from . import autosave
+        self.setWindowTitle("Автосохранение")
+        self.setModal(True)
+        self.resize(460, 280)
+        box = QVBoxLayout(self)
+        box.addWidget(QLabel("Как сохранять документ во время работы"))
+        self.group = QButtonGroup(self)
+        self.change = QRadioButton("При изменении документа")
+        self.interval = QRadioButton("Каждые")
+        self.off = QRadioButton("Выключено")
+        self.group.addButton(self.change)
+        self.group.addButton(self.interval)
+        self.group.addButton(self.off)
+        box.addWidget(self.change)
+        row = QHBoxLayout()
+        row.addWidget(self.interval)
+        self.seconds = QSpinBox()
+        self.seconds.setRange(autosave.MIN_INTERVAL, autosave.MAX_INTERVAL)
+        self.seconds.setSuffix(" с")
+        self.seconds.setValue(int(settings.get("interval") or autosave.DEFAULT_INTERVAL))
+        row.addWidget(self.seconds)
+        row.addStretch(1)
+        box.addLayout(row)
+        hint = QLabel("Пауза после правки — около полутора секунд. Интервал можно задать от 5 до 3600 секунд.")
+        hint.setWordWrap(True)
+        box.addWidget(hint)
+        box.addWidget(self.off)
+        note = QLabel("Новый документ без файла пишется в черновик. Диалог «Сохранить как» сам не открывается.")
+        note.setWordWrap(True)
+        box.addWidget(note)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        buttons.button(QDialogButtonBox.StandardButton.Ok).setText("Готово")
+        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("Отмена")
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        box.addWidget(buttons)
+        mode = settings.get("mode") or "change"
+        {"change": self.change, "interval": self.interval, "off": self.off}.get(mode, self.change).setChecked(True)
+        self.interval.toggled.connect(self.seconds.setEnabled)
+        self.seconds.setEnabled(self.interval.isChecked())
+
+    def values(self):
+        if self.off.isChecked():
+            mode = "off"
+        elif self.interval.isChecked():
+            mode = "interval"
+        else:
+            mode = "change"
+        return {"mode": mode, "interval": self.seconds.value()}
 
 
 class MainWindow(QMainWindow):
@@ -905,13 +968,28 @@ class MainWindow(QMainWindow):
         self.status_panel = StatusPanel()
         self.statusBar().addPermanentWidget(self.status_panel)
         self.status_panel.zoom_changed.connect(self._zoom)
+        self.status_panel.save_state.clicked.connect(self._autosave_menu)
         self.statusBar().showMessage("Без телеметрии · файл никуда не отправляется, пока вы сами не спросите помощника", 8000)
         self._add_tab(session, path=session.path)
         from .commands import bind
         bind(self)
+        from . import autosave
+        self._autosave_settings = autosave.load()
+        self._save_state = "clean"
+        self._save_error = None
+        self._autosave_stamp = None
         self._recover_timer = QTimer(self)
-        self._recover_timer.timeout.connect(self._autosave)
+        self._recover_timer.timeout.connect(self._recover_snapshot)
         self._recover_timer.start(30000)
+        self._change_timer = QTimer(self)
+        self._change_timer.setSingleShot(True)
+        self._change_timer.timeout.connect(self._run_autosave)
+        self._interval_timer = QTimer(self)
+        self._interval_timer.timeout.connect(self._run_autosave)
+        self._watch_timer = QTimer(self)
+        self._watch_timer.timeout.connect(self._watch_dirty)
+        self._watch_timer.start(700)
+        self._apply_autosave_settings(self._autosave_settings, persist=False)
         QTimer.singleShot(0, self._offer_recover)
         if start:
             self.show_start()
@@ -926,6 +1004,7 @@ class MainWindow(QMainWindow):
             ("Открыть…", self._open),
             ("Сохранить", self.save),
             ("Сохранить как…", self.save_as),
+            ("Автосохранение…", self.open_autosave_settings),
             ("Экспорт PDF…", self.pdf),
             ("Печать…", self._print_any),
             ("Объединить PDF…", self._merge_pdf),
@@ -1196,12 +1275,149 @@ class MainWindow(QMainWindow):
             return
         QMessageBox.information(self, "Проверка совместимости", text)
 
-    def _autosave(self):
+    def _recover_snapshot(self):
         try:
             from . import recover
-            recover.save(self.session)
+            for sess in self._sessions():
+                recover.save(sess)
         except Exception:
             pass
+
+    def _sessions(self):
+        seen = []
+        for i in range(self._tabs.count()):
+            view = self._tabs.widget(i)
+            sess = getattr(view, "own_session", None)
+            if sess is not None and sess not in seen:
+                seen.append(sess)
+        if self.session is not None and self.session not in seen:
+            seen.append(self.session)
+        return seen
+
+    def note_edit(self):
+        self._save_error = None
+        if self._autosave_settings.get("mode") == "off":
+            self._show_save_state("dirty")
+            return
+        self._show_save_state("dirty")
+        if self._autosave_settings.get("mode") == "change":
+            pause = int(os.environ.get("MATRYOSHKA_AUTOSAVE_DEBOUNCE_MS") or 1500)
+            self._change_timer.start(max(50, pause))
+
+    def _watch_dirty(self):
+        from . import recover
+        dirty = any(recover.is_dirty(sess) for sess in self._sessions())
+        if not dirty:
+            if self._save_state not in ("saving", "error"):
+                if self.session and self.session.path:
+                    self._show_save_state("saved" if self._save_state == "saved" else "clean")
+                elif self._save_state == "draft":
+                    self._show_save_state("draft")
+                else:
+                    self._show_save_state("clean")
+            return
+        stamp = self._dirty_stamp()
+        if stamp != self._autosave_stamp:
+            self._autosave_stamp = stamp
+            self.note_edit()
+
+    def _dirty_stamp(self):
+        from . import recover
+        bits = []
+        for sess in self._sessions():
+            if not recover.is_dirty(sess):
+                continue
+            inner = target(sess.doc)
+            kind = sess.doc.kind
+            if kind == "letter":
+                texts = []
+                try:
+                    paras = inner.paragraphs()
+                    for i in range(min(len(paras), 40)):
+                        texts.append(inner.paragraph_text(i))
+                except Exception:
+                    texts = [str(len(getattr(inner, "dirty_trees", ()) or ()))]
+                bits.append((id(sess), kind, tuple(texts), len(getattr(inner, "dirty_trees", ()) or ())))
+            else:
+                bits.append((id(sess), kind, bool(getattr(inner, "dirty", False)), getattr(inner, "raw", None) is not None))
+                try:
+                    bits.append(len(sess.doc.save_bytes()))
+                except Exception:
+                    pass
+        return tuple(bits)
+
+    def _apply_autosave_settings(self, settings, persist=True):
+        from . import autosave
+        self._autosave_settings = autosave.save_settings(settings) if persist else autosave.normalize(settings)
+        mode = self._autosave_settings["mode"]
+        self._interval_timer.stop()
+        self._change_timer.stop()
+        if mode == "interval":
+            self._interval_timer.start(self._autosave_settings["interval"] * 1000)
+        self._show_save_state(self._save_state if self._save_state in ("saved", "draft", "error") else "clean")
+
+    def _show_save_state(self, state, error=None):
+        from . import autosave
+        self._save_state = state
+        self._save_error = error
+        text = autosave.status_text(state if state != "dirty" else "clean", self._autosave_settings, error=error)
+        if state == "dirty" and not error:
+            if self._autosave_settings.get("mode") == "off":
+                text = "Есть несохранённые правки"
+            else:
+                text = "Есть правки · " + autosave.mode_caption(self._autosave_settings)
+        if hasattr(self, "status_panel"):
+            self.status_panel.set_save_state(text)
+            self.status_panel.save_state.setToolTip(text + ". Нажмите, чтобы сменить режим автосохранения")
+
+    def _autosave_menu(self):
+        from . import autosave
+        menu = QMenu(self)
+        current = self._autosave_settings
+        for mode, label in (("change", "При изменении"), ("interval", "Каждые %d с" % current["interval"]), ("off", "Выключено")):
+            act = menu.addAction(label)
+            act.setCheckable(True)
+            act.setChecked(current["mode"] == mode)
+            act.triggered.connect(lambda _c=False, m=mode: self._apply_autosave_settings({"mode": m, "interval": current["interval"]}))
+        menu.addSeparator()
+        menu.addAction("Настроить автосохранение…", self.open_autosave_settings)
+        menu.exec(self.status_panel.save_state.mapToGlobal(self.status_panel.save_state.rect().bottomLeft()))
+
+    def open_autosave_settings(self):
+        dlg = AutosaveDialog(self, self._autosave_settings)
+        if "--screenshot-autosave" in sys.argv:
+            dlg.show()
+            return dlg
+        if dlg.exec() == QDialog.DialogCode.Accepted:
+            from . import autosave
+            self._apply_autosave_settings(dlg.values())
+            self.statusBar().showMessage("Автосохранение: " + autosave.mode_caption(self._autosave_settings), 5000)
+        return dlg
+
+    def _run_autosave(self):
+        from . import autosave, recover
+        if self._autosave_settings.get("mode") == "off":
+            return
+        dirty = [sess for sess in self._sessions() if recover.is_dirty(sess)]
+        if not dirty:
+            return
+        self._show_save_state("saving")
+        QApplication.processEvents()
+        last = None
+        try:
+            for sess in dirty:
+                last = autosave.run(sess, self._autosave_settings)
+        except Exception as exc:
+            self._show_save_state("error", error=str(exc))
+            self.statusBar().showMessage("Ошибка сохранения: %s" % exc, 8000)
+            return
+        if last and last.get("draft"):
+            self._show_save_state("draft")
+            self.statusBar().showMessage("Черновик сохранён. Чтобы выбрать файл, нажмите «Сохранить».", 5000)
+        else:
+            self._show_save_state("saved")
+            if last and last.get("path"):
+                self.statusBar().showMessage("Сохранено: " + last["path"], 4000)
 
     def _offer_recover(self):
         if os.environ.get("QT_QPA_PLATFORM") == "offscreen" and os.environ.get("MATRYOSHKA_RECOVER_PROMPT") != "1":
@@ -1274,11 +1490,19 @@ class MainWindow(QMainWindow):
     def _edit(self, fn):
         self.statusBar().showMessage(fn())
         self.refresh()
+        self.note_edit()
 
     def save(self):
         if not self.session.path:
             return self.save_as()
-        self.session.save()
+        try:
+            self._show_save_state("saving")
+            self.session.save()
+        except Exception as exc:
+            self._show_save_state("error", error=str(exc))
+            QMessageBox.warning(self, "Сохранить", "Не удалось сохранить: %s" % exc)
+            return
+        self._show_save_state("saved")
         self.statusBar().showMessage("Сохранено: " + self.session.path)
 
     def save_as(self):
@@ -1286,11 +1510,18 @@ class MainWindow(QMainWindow):
         filt = {"letter": "Документ (*.docx)", "book": "Книга (*.xlsx)", "deck": "Презентация (*.pptx)"}[kind]
         path, _ = QFileDialog.getSaveFileName(self, "Сохранить", self.session.path or "", filt)
         if path:
-            self.session.save(path)
+            try:
+                self._show_save_state("saving")
+                self.session.save(path)
+            except Exception as exc:
+                self._show_save_state("error", error=str(exc))
+                QMessageBox.warning(self, "Сохранить", "Не удалось сохранить: %s" % exc)
+                return
             from . import recent
             recent.add(path)
             self._tabs.setTabText(self._tabs.currentIndex(), self._tab_title(self.session, path))
             self._sync_title()
+            self._show_save_state("saved")
             self.statusBar().showMessage("Сохранено: " + path)
 
     def pdf(self):
@@ -1469,6 +1700,18 @@ def launch(argv=None):
         window.dock.show_turn(user, argv[argv.index("--say") + 1], [{"tool": t, "result": r} for t, _a, r in session.log])
     window.show()
     shot = None
+    if "--screenshot-autosave" in argv:
+        shot = argv[argv.index("--screenshot-autosave") + 1]
+        window.resize(1100, 720)
+        dlg = window.open_autosave_settings()
+
+        def grab_settings():
+            pix = dlg.grab()
+            pix.save(shot)
+            app.quit()
+
+        QTimer.singleShot(400, grab_settings)
+        return app.exec()
     if "--screenshot" in argv:
         shot = argv[argv.index("--screenshot") + 1]
 

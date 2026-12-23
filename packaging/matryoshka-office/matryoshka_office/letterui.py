@@ -266,6 +266,9 @@ class LetterArea(QWidget):
 
     def _changed(self):
         self._status()
+        note = getattr(self.window, "note_edit", None)
+        if note is not None:
+            note()
 
     def _sync(self):
         c = self.canvas.caret

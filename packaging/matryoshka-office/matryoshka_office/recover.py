@@ -56,7 +56,8 @@ def save(session, force=False):
     meta_path = os.path.join(_ensure(), entry + ".json")
     if not force and os.path.exists(meta_path):
         try:
-            old = json.loads(Path_read(meta_path))
+            with open(meta_path, encoding="utf-8") as fh:
+                old = json.loads(fh.read())
             if old.get("sha256") == digest:
                 return entry
         except (OSError, ValueError):

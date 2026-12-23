@@ -220,6 +220,11 @@ class SheetModel(QAbstractTableModel):
         else:
             self._cf = None
             self.dataChanged.emit(index, index)
+        parent = self.parent()
+        view = getattr(parent, "view", None)
+        note = getattr(getattr(view, "window", None), "note_edit", None)
+        if note is not None:
+            note()
         return True
 
     def conditional(self, r, c):

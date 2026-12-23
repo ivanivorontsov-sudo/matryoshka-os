@@ -133,28 +133,18 @@ class Session:
         reply = self.complete(prompt, prov=prov, cancel=cancel, timeout=timeout)
         return reply, self.apply_reply(reply, confirm=confirm)
 
-    def save(self, path=None):
+    def save(self, path=None, keep_live=False):
         path = path or self.path
         if not path:
             raise ValueError("не указано имя файла")
-        data = self.doc.save_bytes()
-        with open(path, "wb") as f:
-            f.write(data)
+        previous = self.path
         self.path = path
-        from .legacy import LegacyFile
-        if isinstance(self.doc, LegacyFile) and data != self.doc.raw:
-            self.doc = self.doc.inner
-        if self.doc.kind == "letter":
-            self.doc.restore(data)
-        else:
-            self.doc.raw = data
-            self.doc.dirty = False
+        from . import autosave
         try:
-            from . import recover
-            recover.clear(path=path)
+            return autosave.persist(self, keep_live=keep_live)
         except Exception:
-            pass
-        return path
+            self.path = previous
+            raise
 
 
 def open_path(path):

@@ -67,6 +67,7 @@ class StartScreen(QWidget):
             (None, None, None, None),
             ("save", "save", "Сохранить", window.save),
             ("saveas", "saveas", "Сохранить как…", window.save_as),
+            ("autosave", "settings", "Автосохранение…", window.open_autosave_settings),
             ("pdf", "pdf", "Экспорт в PDF…", window.pdf),
             ("print", "print", "Печать…", window._print_any),
             (None, None, None, None),

@@ -17,13 +17,33 @@ import java.io.File
 class MainActivity : AppCompatActivity() {
     private lateinit var web: WebView
     private var pendingName = "документ.docx"
+    private var lastUri: Uri? = null
 
     private val openDoc = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) openUri(uri)
+        if (uri != null) {
+            try {
+                contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+            } catch (_: SecurityException) {
+            }
+            openUri(uri)
+        }
     }
 
     private val createDoc = registerForActivityResult(ActivityResultContracts.CreateDocument("*/*")) { uri ->
-        if (uri != null) saveUri(uri)
+        if (uri != null) {
+            try {
+                contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+            } catch (_: SecurityException) {
+            }
+            lastUri = uri
+            saveUri(uri)
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -91,6 +111,36 @@ class MainActivity : AppCompatActivity() {
             pendingName = if (name.isBlank()) "документ.docx" else name
             runOnUiThread { createDoc.launch(pendingName) }
         }
+
+        @JavascriptInterface
+        fun autosave(): String {
+            return try {
+                val raw = Python.getInstance()
+                    .getModule("matryoshka_office.mobileapi")
+                    .callAttr("dispatch", "autosave", "{}")
+                    .toString()
+                val parsed = JSONObject(raw)
+                if (!parsed.optBoolean("ok")) {
+                    return raw
+                }
+                val data = parsed.optJSONObject("data") ?: JSONObject()
+                val uri = lastUri
+                if (uri != null && data.optBoolean("saved") && !data.optBoolean("draft")) {
+                    val path = data.optString("path")
+                    if (path.isNotBlank()) {
+                        val output = contentResolver.openOutputStream(uri, "wt")
+                            ?: throw IllegalStateException("не удалось записать файл")
+                        output.use { dst -> File(path).inputStream().use { it.copyTo(dst) } }
+                    }
+                    data.put("name", queryName(uri) ?: pendingName)
+                    parsed.put("data", data)
+                    return parsed.toString()
+                }
+                raw
+            } catch (e: Exception) {
+                JSONObject().put("ok", false).put("error", e.message ?: "ошибка").toString()
+            }
+        }
     }
 
     private fun cacheFile(name: String): File {
@@ -103,6 +153,8 @@ class MainActivity : AppCompatActivity() {
     private fun openUri(uri: Uri) {
         try {
             val name = queryName(uri) ?: "opened.bin"
+            lastUri = uri
+            pendingName = name
             val file = cacheFile(name)
             val input = contentResolver.openInputStream(uri)
                 ?: throw IllegalStateException("не удалось прочитать файл")
@@ -135,7 +187,9 @@ class MainActivity : AppCompatActivity() {
             val output = contentResolver.openOutputStream(uri)
                 ?: throw IllegalStateException("не удалось записать файл")
             output.use { dst -> File(path).inputStream().use { it.copyTo(dst) } }
-            web.evaluateJavascript("Office.onSaved(" + JSONObject.quote(raw) + ")", null)
+            val marked = JSONObject(raw)
+            marked.getJSONObject("data").put("path", path)
+            web.evaluateJavascript("Office.onSaved(" + JSONObject.quote(marked.toString()) + ")", null)
         } catch (e: Exception) {
             val err = JSONObject().put("ok", false).put("error", e.message ?: "ошибка").toString()
             web.evaluateJavascript("Office.onSaved(" + JSONObject.quote(err) + ")", null)

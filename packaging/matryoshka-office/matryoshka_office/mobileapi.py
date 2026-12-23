@@ -18,6 +18,8 @@ _NAME = ""
 _SHEET = None
 _UNDO = []
 _REDO = []
+_PATH = None
+_DIRTY = False
 
 _NAMES = {"letter": "Письмо.docx", "book": "Таблица.xlsx", "deck": "Презентация.pptx"}
 _KINDS = {
@@ -33,7 +35,7 @@ _MUTABLE = {
 
 def dispatch(method, payload="{}"):
     """Один вход для Android. Всегда JSON: {ok, data|error}."""
-    global _DOC
+    global _DOC, _DIRTY
     try:
         if isinstance(payload, (bytes, bytearray)):
             payload = payload.decode("utf-8")
@@ -46,11 +48,12 @@ def dispatch(method, payload="{}"):
         pre = _bytes() if method in _MUTABLE and _DOC is not None else None
         data = fn(args)
         if pre is not None:
+            _DIRTY = True
             _UNDO.append(pre)
             _REDO.clear()
             if len(_UNDO) > 40:
                 _UNDO.pop(0)
-        if isinstance(data, dict) and "kind" not in data and _DOC is not None and method not in ("write_temp", "default_name"):
+        if isinstance(data, dict) and "kind" not in data and _DOC is not None and method not in ("write_temp", "default_name", "autosave_settings", "set_autosave_settings", "autosave", "mark_saved", "save_state"):
             data = _view(data.get("message", ""))
         return json.dumps({"ok": True, "data": data}, ensure_ascii=False, default=str)
     except Exception as exc:
@@ -97,14 +100,16 @@ def _restore(raw):
     _DOC = _open_bytes(raw, _KIND)
 
 
-def _use(doc, kind, name):
-    global _DOC, _KIND, _NAME, _SHEET, _UNDO, _REDO
+def _use(doc, kind, name, path=None):
+    global _DOC, _KIND, _NAME, _SHEET, _UNDO, _REDO, _PATH, _DIRTY
     _DOC = doc
     _KIND = kind
     _NAME = name
     _SHEET = None
     _UNDO = []
     _REDO = []
+    _PATH = path
+    _DIRTY = False
 
 
 def _style(p):
@@ -201,7 +206,7 @@ def open_file(args):
         kind = "letter"
     with open(path, "rb") as fh:
         raw = fh.read()
-    _use(_open_bytes(raw, kind), kind, os.path.basename(path))
+    _use(_open_bytes(raw, kind), kind, os.path.basename(path), path=path)
     return _view("открыто")
 
 
@@ -213,27 +218,93 @@ def write_temp(args):
     doc = _need()
     suffix = args.get("suffix") or _NAME or "документ.bin"
     ext = os.path.splitext(suffix)[1] or os.path.splitext(_NAME)[1] or ".bin"
+    from . import autosave
     handle = tempfile.NamedTemporaryFile(delete=False, suffix=ext)
-    try:
-        handle.write(doc.save_bytes())
-    finally:
-        handle.close()
+    handle.close()
+    autosave.atomic_write(handle.name, doc.save_bytes())
     return {"path": handle.name, "name": os.path.basename(suffix) or _NAME}
 
 
+def autosave_settings(_args):
+    from . import autosave
+    return autosave.load()
+
+
+def set_autosave_settings(args):
+    from . import autosave
+    return autosave.save_settings(args or {})
+
+
+def mark_saved(args):
+    global _PATH, _DIRTY, _NAME
+    path = args.get("path") or _PATH
+    if path:
+        _PATH = path
+        _NAME = os.path.basename(path) or _NAME
+    _DIRTY = False
+    inner = _DOC
+    if inner is not None:
+        from . import autosave
+        try:
+            autosave.mark_clean(inner, inner.save_bytes())
+        except Exception:
+            pass
+    return {"path": _PATH, "name": _NAME, "dirty": False}
+
+
+def autosave_now(_args):
+    global _DIRTY
+    from . import autosave
+    settings = autosave.load()
+    if settings["mode"] == "off":
+        return {"state": "off", "saved": False, "dirty": _DIRTY, "path": _PATH}
+    doc = _need()
+    if not _DIRTY:
+        return {"state": "clean", "saved": False, "dirty": False, "path": _PATH}
+    data = doc.save_bytes()
+    if _PATH:
+        autosave.atomic_write(_PATH, data)
+        autosave.mark_clean(doc, data)
+        _DIRTY = False
+        return {"state": "saved", "saved": True, "draft": False, "path": _PATH, "name": os.path.basename(_PATH), "dirty": False}
+    folder = autosave.draft_dir()
+    os.makedirs(folder, exist_ok=True)
+    ext = { "letter": ".docx", "book": ".xlsx", "deck": ".pptx" }.get(_KIND, ".bin")
+    draft = os.path.join(folder, "mobile-" + (_KIND or "letter") + ext)
+    autosave.atomic_write(draft, data)
+    return {"state": "draft", "saved": True, "draft": True, "path": draft, "name": _NAME, "dirty": True}
+
+
+def save_state(_args):
+    from . import autosave
+    settings = autosave.load()
+    return {
+        "settings": settings,
+        "dirty": _DIRTY,
+        "path": _PATH,
+        "name": _NAME,
+        "caption": autosave.mode_caption(settings),
+        "status": autosave.status_text("clean" if not _DIRTY else "saving", settings) if _DIRTY else autosave.status_text("saved" if _PATH else "clean", settings),
+    }
+
+
 def undo(_args):
+    global _DIRTY
     if not _UNDO:
         raise RuntimeError("отменять нечего")
     _REDO.append(_bytes())
     _restore(_UNDO.pop())
+    _DIRTY = True
     return _view("отменено")
 
 
 def redo(_args):
+    global _DIRTY
     if not _REDO:
         raise RuntimeError("повторять нечего")
     _UNDO.append(_bytes())
     _restore(_REDO.pop())
+    _DIRTY = True
     return _view("повторено")
 
 
@@ -375,4 +446,9 @@ _HANDLERS = {
     "add_slide": add_slide,
     "delete_slide": delete_slide,
     "find_replace": find_replace,
+    "autosave_settings": autosave_settings,
+    "set_autosave_settings": set_autosave_settings,
+    "autosave": autosave_now,
+    "mark_saved": mark_saved,
+    "save_state": save_state,
 }
