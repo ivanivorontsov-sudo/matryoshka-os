@@ -53,7 +53,7 @@ def dispatch(method, payload="{}"):
             _REDO.clear()
             if len(_UNDO) > 40:
                 _UNDO.pop(0)
-        if isinstance(data, dict) and "kind" not in data and _DOC is not None and method not in ("write_temp", "default_name", "autosave_settings", "set_autosave_settings", "autosave", "mark_saved", "save_state"):
+        if isinstance(data, dict) and "kind" not in data and _DOC is not None and method not in ("write_temp", "default_name", "autosave_settings", "set_autosave_settings", "autosave", "mark_saved", "mark_dirty", "save_state"):
             data = _view(data.get("message", ""))
         return json.dumps({"ok": True, "data": data}, ensure_ascii=False, default=str)
     except Exception as exc:
@@ -221,7 +221,9 @@ def write_temp(args):
     from . import autosave
     handle = tempfile.NamedTemporaryFile(delete=False, suffix=ext)
     handle.close()
-    autosave.atomic_write(handle.name, doc.save_bytes())
+    data = doc.save_bytes()
+    autosave.atomic_write(handle.name, data)
+    autosave.LAST_WRITTEN = data
     return {"path": handle.name, "name": os.path.basename(suffix) or _NAME}
 
 
@@ -235,12 +237,25 @@ def set_autosave_settings(args):
     return autosave.save_settings(args or {})
 
 
+def doc_changed_since_write():
+    from . import autosave
+    written = autosave.LAST_WRITTEN
+    if written is None or _DOC is None:
+        return False
+    try:
+        return _DOC.save_bytes() != written
+    except Exception:
+        return False
+
+
 def mark_saved(args):
     global _PATH, _DIRTY, _NAME
     path = args.get("path") or _PATH
     if path:
         _PATH = path
         _NAME = os.path.basename(path) or _NAME
+    if _DIRTY and doc_changed_since_write():
+        return {"path": _PATH, "name": _NAME, "dirty": True}
     _DIRTY = False
     inner = _DOC
     if inner is not None:
@@ -264,6 +279,7 @@ def autosave_now(_args):
     data = doc.save_bytes()
     if _PATH:
         autosave.atomic_write(_PATH, data)
+        autosave.LAST_WRITTEN = data
         autosave.mark_clean(doc, data)
         _DIRTY = False
         return {"state": "saved", "saved": True, "draft": False, "path": _PATH, "name": os.path.basename(_PATH), "dirty": False}
@@ -273,6 +289,12 @@ def autosave_now(_args):
     draft = os.path.join(folder, "mobile-" + (_KIND or "letter") + ext)
     autosave.atomic_write(draft, data)
     return {"state": "draft", "saved": True, "draft": True, "path": draft, "name": _NAME, "dirty": True}
+
+
+def mark_dirty(_args):
+    global _DIRTY
+    _DIRTY = True
+    return {"dirty": True, "path": _PATH}
 
 
 def save_state(_args):
@@ -450,5 +472,6 @@ _HANDLERS = {
     "set_autosave_settings": set_autosave_settings,
     "autosave": autosave_now,
     "mark_saved": mark_saved,
+    "mark_dirty": mark_dirty,
     "save_state": save_state,
 }

@@ -206,7 +206,6 @@ const Office = {
   runAutosave: function() {
     if ((this.autosave.mode || "change") === "off") return;
     if (!document.getElementById("editor").classList.contains("show")) return;
-    this.say("Сохраняется…");
     try {
       if (window.OfficeBridge && OfficeBridge.autosave) {
         const raw = OfficeBridge.autosave();
@@ -222,11 +221,7 @@ const Office = {
   onAutosaved: function(res) {
     if (!res || !res.ok) { this.say("Ошибка сохранения"); return; }
     const data = res.data || {};
-    if (data.state === "off") {
-      this.say("Автосохранение выкл.");
-      return;
-    }
-    if (data.state === "clean") {
+    if (data.state === "clean" || data.state === "off") {
       return;
     }
     if (data.draft) {

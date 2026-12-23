@@ -1,6 +1,9 @@
 # Copyright (c) 2026 Иван Воронцов. SPDX-License-Identifier: GPL-3.0-only
 """Векторные значки ленты: рисуются QPainter по сетке 24×24, без растровых файлов."""
 
+import os
+import sys
+
 from PyQt6.QtCore import QPointF, QRectF, Qt
 from PyQt6.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPen, QPixmap
 
@@ -201,3 +204,41 @@ def icon(key, colors, size=32):
     for s in (16, 20, 24, 32, 48):
         ic.addPixmap(pixmap(key, s, colors, 2.0))
     return ic
+
+
+def app_icon_path():
+    pkg = os.path.dirname(os.path.abspath(__file__))
+    parent = os.path.dirname(pkg)
+    grand = os.path.dirname(parent)
+    roots = []
+    for item in (
+        os.environ.get("MATRYOSHKA_OFFICE_ROOT"),
+        grand,
+        parent,
+        os.path.dirname(os.path.dirname(os.path.abspath(sys.executable))),
+        os.path.dirname(os.path.abspath(sys.executable)),
+    ):
+        if item and item not in roots:
+            roots.append(item)
+    ico = []
+    svg = []
+    for base in roots:
+        ico.append(os.path.join(base, "matryoshka-office.ico"))
+        ico.append(os.path.join(base, "windows", "matryoshka-office.ico"))
+        svg.append(os.path.join(base, "share", "matryoshka-office.svg"))
+    svg.append("/usr/share/icons/hicolor/scalable/apps/matryoshka-office.svg")
+    order = (ico + svg) if sys.platform == "win32" else (svg + ico)
+    for path in order:
+        if os.path.isfile(path):
+            return path
+    return None
+
+
+def app_icon():
+    path = app_icon_path()
+    if not path:
+        return QIcon()
+    ic = QIcon(path)
+    if not ic.isNull():
+        return ic
+    return QIcon()

@@ -893,10 +893,10 @@ class AutosaveDialog(QDialog):
         row.addWidget(self.seconds)
         row.addStretch(1)
         box.addLayout(row)
-        hint = QLabel("Пауза после правки — около полутора секунд. Интервал можно задать от 5 до 3600 секунд.")
+        box.addWidget(self.off)
+        hint = QLabel("В режиме «При изменении» документ сохраняется примерно через полторы секунды после последней правки. Интервал можно задать от 5 до 3600 секунд.")
         hint.setWordWrap(True)
         box.addWidget(hint)
-        box.addWidget(self.off)
         note = QLabel("Новый документ без файла пишется в черновик. Диалог «Сохранить как» сам не открывается.")
         note.setWordWrap(True)
         box.addWidget(note)
@@ -931,6 +931,10 @@ class MainWindow(QMainWindow):
         self._ribbons = {}
         titles = {"letter": "Письмо", "book": "Таблицы", "deck": "Презентации"}
         self.setWindowTitle("%s — Матрёшка Офис" % titles[session.doc.kind])
+        from . import icons
+        ic = icons.app_icon()
+        if not ic.isNull():
+            self.setWindowIcon(ic)
         self.resize(1440, 900)
         T.apply_to(self)
         from .ribbon import QuickBar, StatusPanel
@@ -977,7 +981,7 @@ class MainWindow(QMainWindow):
         self._autosave_settings = autosave.load()
         self._save_state = "clean"
         self._save_error = None
-        self._autosave_stamp = None
+        self._seen_dirty = set()
         self._recover_timer = QTimer(self)
         self._recover_timer.timeout.connect(self._recover_snapshot)
         self._recover_timer.start(30000)
@@ -1315,36 +1319,12 @@ class MainWindow(QMainWindow):
                     self._show_save_state("draft")
                 else:
                     self._show_save_state("clean")
+            self._seen_dirty = set()
             return
-        stamp = self._dirty_stamp()
-        if stamp != self._autosave_stamp:
-            self._autosave_stamp = stamp
+        fresh = [sess for sess in self._sessions() if recover.is_dirty(sess) and id(sess) not in self._seen_dirty]
+        if fresh:
+            self._seen_dirty.update(id(sess) for sess in fresh)
             self.note_edit()
-
-    def _dirty_stamp(self):
-        from . import recover
-        bits = []
-        for sess in self._sessions():
-            if not recover.is_dirty(sess):
-                continue
-            inner = target(sess.doc)
-            kind = sess.doc.kind
-            if kind == "letter":
-                texts = []
-                try:
-                    paras = inner.paragraphs()
-                    for i in range(min(len(paras), 40)):
-                        texts.append(inner.paragraph_text(i))
-                except Exception:
-                    texts = [str(len(getattr(inner, "dirty_trees", ()) or ()))]
-                bits.append((id(sess), kind, tuple(texts), len(getattr(inner, "dirty_trees", ()) or ())))
-            else:
-                bits.append((id(sess), kind, bool(getattr(inner, "dirty", False)), getattr(inner, "raw", None) is not None))
-                try:
-                    bits.append(len(sess.doc.save_bytes()))
-                except Exception:
-                    pass
-        return tuple(bits)
 
     def _apply_autosave_settings(self, settings, persist=True):
         from . import autosave
@@ -1659,6 +1639,17 @@ def _col(n):
     return letters
 
 
+def _set_windows_app_id(app_id="su.matryoshka.office"):
+    if sys.platform != "win32":
+        return False
+    try:
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(app_id)
+        return True
+    except Exception:
+        return False
+
+
 def launch(argv=None):
     argv = list(argv or sys.argv)
     if "--check-ai" in argv:
@@ -1671,11 +1662,19 @@ def launch(argv=None):
             pass
         print(report)
         return 0
+    _set_windows_app_id()
     app = QApplication.instance() or QApplication(argv)
     app.setFont(font())
     app.setApplicationName("Матрёшка Офис")
+    from . import icons
+    ic = icons.app_icon()
+    if not ic.isNull():
+        app.setWindowIcon(ic)
     kind = "letter"
     base = os.path.basename(argv[0])
+    if sys.platform != "win32":
+        desktop = base if base in ("matryoshka-pismo", "matryoshka-tablitsy", "matryoshka-prezentacii", "matryoshka-office") else "matryoshka-office"
+        app.setDesktopFileName(desktop)
     if "tabl" in base:
         kind = "book"
     elif "prez" in base or "deck" in base:

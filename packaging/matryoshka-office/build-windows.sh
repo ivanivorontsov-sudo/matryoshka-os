@@ -56,7 +56,9 @@ PY
 export PYTHONPATH="$HERE${PYTHONPATH:+:$PYTHONPATH}"
 (
   cd "$WIN"
-  "$PY" -m nsist installer.cfg
+  "$PY" -m nsist --no-makensis installer.cfg
+  "$PY" set_exe_icon.py matryoshka-office.ico build/bin/*.exe
+  makensis build/installer.nsi
 )
 mkdir -p "$OUT"
 cp "$WIN/build/matryoshka-office-${VER}-setup.exe" "$OUT/"

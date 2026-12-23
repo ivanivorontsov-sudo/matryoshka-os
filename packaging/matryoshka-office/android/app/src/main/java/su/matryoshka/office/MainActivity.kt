@@ -18,6 +18,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var web: WebView
     private var pendingName = "документ.docx"
     private var lastUri: Uri? = null
+    private var savedState: Bundle? = null
 
     private val openDoc = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
@@ -51,6 +52,8 @@ class MainActivity : AppCompatActivity() {
         if (!Python.isStarted()) {
             Python.start(AndroidPlatform(this))
         }
+        savedState = savedInstanceState
+        lastUri = savedInstanceState?.getString("lastUri")?.let { Uri.parse(it) }
         web = WebView(this)
         setContentView(web)
         web.settings.javaScriptEnabled = true
@@ -59,6 +62,10 @@ class MainActivity : AppCompatActivity() {
         web.addJavascriptInterface(Bridge(), "OfficeBridge")
         web.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, url: String?) {
+                if (savedState != null) {
+                    savedState = null
+                    return
+                }
                 val data = intent?.data
                 if (intent?.action == Intent.ACTION_VIEW && data != null) {
                     intent = Intent(intent).setAction(Intent.ACTION_MAIN)
@@ -67,6 +74,17 @@ class MainActivity : AppCompatActivity() {
             }
         }
         web.loadUrl("file:///android_asset/www/index.html")
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        lastUri?.let { outState.putString("lastUri", it.toString()) }
+        web.saveState(outState)
+    }
+
+    override fun onRestoreInstanceState(savedInstanceState: Bundle) {
+        super.onRestoreInstanceState(savedInstanceState)
+        web.restoreState(savedInstanceState)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -128,9 +146,14 @@ class MainActivity : AppCompatActivity() {
                 if (uri != null && data.optBoolean("saved") && !data.optBoolean("draft")) {
                     val path = data.optString("path")
                     if (path.isNotBlank()) {
-                        val output = contentResolver.openOutputStream(uri, "wt")
-                            ?: throw IllegalStateException("не удалось записать файл")
-                        output.use { dst -> File(path).inputStream().use { it.copyTo(dst) } }
+                        try {
+                            writeUriSafely(uri, File(path).readBytes())
+                        } catch (e: Exception) {
+                            Python.getInstance()
+                                .getModule("matryoshka_office.mobileapi")
+                                .callAttr("dispatch", "mark_dirty", "{}")
+                            throw e
+                        }
                     }
                     data.put("name", queryName(uri) ?: pendingName)
                     parsed.put("data", data)
@@ -140,6 +163,27 @@ class MainActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 JSONObject().put("ok", false).put("error", e.message ?: "ошибка").toString()
             }
+        }
+    }
+
+    private fun writeUriSafely(uri: Uri, bytes: ByteArray) {
+        val backup = try {
+            contentResolver.openInputStream(uri)?.use { it.readBytes() }
+        } catch (_: Exception) {
+            null
+        }
+        try {
+            val output = contentResolver.openOutputStream(uri, "wt")
+                ?: throw IllegalStateException("не удалось записать файл")
+            output.use { it.write(bytes) }
+        } catch (e: Exception) {
+            if (backup != null) {
+                try {
+                    contentResolver.openOutputStream(uri, "wt")?.use { it.write(backup) }
+                } catch (_: Exception) {
+                }
+            }
+            throw e
         }
     }
 

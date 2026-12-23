@@ -3,6 +3,7 @@
 
 import json
 import os
+import stat
 import tempfile
 
 from . import recover
@@ -13,6 +14,7 @@ DEFAULT_INTERVAL = 30
 MIN_INTERVAL = 5
 MAX_INTERVAL = 3600
 CHANGE_PAUSE_MS = 1500
+LAST_WRITTEN = None
 
 MODE_LABELS = {
     "change": "При изменении",
@@ -71,16 +73,39 @@ def save_settings(data):
     return settings
 
 
-def atomic_write(path, data):
+def _target_path(path):
     path = os.path.abspath(path)
+    if os.path.islink(path):
+        path = os.path.realpath(path)
+    return path
+
+
+def _target_mode(path):
+    try:
+        return stat.S_IMODE(os.stat(path).st_mode)
+    except OSError:
+        mask = os.umask(0)
+        os.umask(mask)
+        return 0o666 & ~mask
+
+
+def atomic_write(path, data):
+    path = _target_path(path)
     folder = os.path.dirname(path) or "."
     os.makedirs(folder, exist_ok=True)
+    if os.path.exists(path) and not os.access(path, os.W_OK):
+        raise PermissionError("файл доступен только для чтения: %s" % path)
+    mode = _target_mode(path)
     fd, tmp = tempfile.mkstemp(prefix=".matryoshka-save-", suffix=".tmp", dir=folder)
     try:
         with os.fdopen(fd, "wb") as fh:
             fh.write(data)
             fh.flush()
             os.fsync(fh.fileno())
+        try:
+            os.chmod(tmp, mode)
+        except OSError:
+            pass
         os.replace(tmp, path)
         tmp = None
         try:
@@ -129,6 +154,9 @@ def persist(session, keep_live=True):
     path = session.path
     if not path:
         raise ValueError("не указано имя файла")
+    target = _target_path(path)
+    if os.path.exists(target) and not os.access(target, os.W_OK):
+        raise PermissionError("файл доступен только для чтения: %s" % path)
     data = session.doc.save_bytes()
     atomic_write(path, data)
     from .legacy import LegacyFile
@@ -145,15 +173,34 @@ def persist(session, keep_live=True):
             session.doc.source = data
     try:
         recover.clear(path=path)
+        recover.clear(entry_id=recover.snapshot_id(session))
+        recover.clear(entry_id=unsaved_id(session))
     except Exception:
         pass
+    drop_draft(session)
     return path
+
+
+def unsaved_id(session):
+    import hashlib
+    kind = session.doc.kind
+    key = "unsaved:" + kind + ":" + str(id(session))
+    return hashlib.sha1(key.encode("utf-8")).hexdigest()[:16]
 
 
 def draft_name(session):
     kind = session.doc.kind
     ext = recover.KIND_EXT.get(kind, ".bin")
     return recover.snapshot_id(session) + ext
+
+
+def drop_draft(session):
+    ext = recover.KIND_EXT.get(session.doc.kind, ".bin")
+    for entry in {recover.snapshot_id(session), unsaved_id(session)}:
+        try:
+            os.remove(os.path.join(draft_dir(), entry + ext))
+        except OSError:
+            pass
 
 
 def save_draft(session):

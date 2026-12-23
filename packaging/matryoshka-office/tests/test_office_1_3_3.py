@@ -299,5 +299,58 @@ class MobileAutosaveTests(unittest.TestCase):
         self.assertEqual(deck["data"]["state"], "draft")
 
 
+
+class IconAndAssocTests(unittest.TestCase):
+    def test_app_and_window_icon(self):
+        from matryoshka_office import icons
+        path = icons.app_icon_path()
+        self.assertIsNotNone(path)
+        self.assertTrue(os.path.isfile(path))
+        ic = icons.app_icon()
+        self.assertFalse(ic.isNull())
+        win = MainWindow(new("letter"))
+        try:
+            self.assertFalse(win.windowIcon().isNull())
+        finally:
+            win.close()
+            win.deleteLater()
+            APP.processEvents()
+
+    def test_nsis_registered_apps_and_open_with(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        nsi = open(os.path.join(root, "windows", "installer.nsi"), encoding="utf-8").read()
+        self.assertIn("Software\\RegisteredApplications", nsi)
+        self.assertIn("Software\\Matryoshka\\Office\\Capabilities", nsi)
+        self.assertIn("FileAssociations", nsi)
+        self.assertIn("OpenWithProgids", nsi)
+        self.assertIn("matryoshka-pismo.exe", nsi)
+        self.assertIn("matryoshka-tablitsy.exe", nsi)
+        self.assertIn("matryoshka-prezentacii.exe", nsi)
+        self.assertNotIn('WriteRegStr SHCTX "Software\\Classes\\.docx" ""', nsi)
+        self.assertNotIn('WriteRegStr SHCTX "Software\\Classes\\.xlsx" ""', nsi)
+        self.assertNotIn('WriteRegStr SHCTX "Software\\Classes\\.pptx" ""', nsi)
+
+    def test_autosave_preserves_symlink_and_respects_readonly(self):
+        folder = tempfile.mkdtemp()
+        real = os.path.join(folder, "real.docx")
+        link = os.path.join(folder, "link.docx")
+        sess = new("letter")
+        sess.doc.set_paragraph_text(0, "до")
+        sess.save(real)
+        os.symlink(real, link)
+        sess2 = open_path(link)
+        sess2.doc.set_paragraph_text(0, "после")
+        autosave.persist(sess2, keep_live=True)
+        self.assertTrue(os.path.islink(link))
+        self.assertEqual(_letter_text(real), "после")
+        os.chmod(real, 0o444)
+        try:
+            sess2.doc.set_paragraph_text(0, "запрет")
+            with self.assertRaises(PermissionError):
+                autosave.persist(sess2, keep_live=True)
+        finally:
+            os.chmod(real, 0o644)
+
+
 if __name__ == "__main__":
     unittest.main()
