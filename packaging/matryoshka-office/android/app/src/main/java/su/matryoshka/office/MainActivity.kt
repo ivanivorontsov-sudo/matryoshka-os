@@ -10,6 +10,8 @@ import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
@@ -17,6 +19,8 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.chaquo.python.Python
 import com.chaquo.python.android.AndroidPlatform
 import org.json.JSONObject
@@ -26,7 +30,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var web: WebView
     private lateinit var aiWeb: WebView
     private lateinit var aiPanel: LinearLayout
-    private var pendingName = "документ.docx"
+    private var pendingName = "Письмо.docx"
     private var lastUri: Uri? = null
     private var savedState: Bundle? = null
     private var aiCaptureJs = ""
@@ -73,6 +77,17 @@ class MainActivity : AppCompatActivity() {
         lastUri = savedInstanceState?.getString("lastUri")?.let { Uri.parse(it) }
 
         val root = FrameLayout(this)
+        root.setBackgroundColor(0xFF4A1520.toInt())
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars()
+                    or WindowInsetsCompat.Type.displayCutout()
+                    or WindowInsetsCompat.Type.ime()
+            )
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            insets
+        }
+
         web = WebView(this)
         root.addView(web, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
 
@@ -82,6 +97,8 @@ class MainActivity : AppCompatActivity() {
         val bar = LinearLayout(this)
         bar.orientation = LinearLayout.HORIZONTAL
         bar.setBackgroundColor(0xFF4A1520.toInt())
+        val pad = (8 * resources.displayMetrics.density).toInt()
+        bar.setPadding(pad, pad, pad, pad)
         val backBtn = Button(this)
         backBtn.text = "К документу"
         backBtn.setOnClickListener {
@@ -98,11 +115,23 @@ class MainActivity : AppCompatActivity() {
         aiWeb = WebView(this)
         aiWeb.settings.javaScriptEnabled = true
         aiWeb.settings.domStorageEnabled = true
+        aiWeb.settings.databaseEnabled = true
+        aiWeb.settings.cacheMode = WebSettings.LOAD_DEFAULT
+        aiWeb.settings.mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+        aiWeb.settings.javaScriptCanOpenWindowsAutomatically = true
         aiWeb.settings.userAgentString = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
         val cm = CookieManager.getInstance()
         cm.setAcceptCookie(true)
         cm.setAcceptThirdPartyCookies(aiWeb, true)
         aiWeb.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                val u = request?.url?.toString() ?: return false
+                if (u.startsWith("http://") || u.startsWith("https://")) {
+                    return false
+                }
+                return true
+            }
+
             override fun onPageFinished(view: WebView?, url: String?) {
                 if (aiCaptureJs.isNotBlank()) {
                     aiWeb.evaluateJavascript(aiCaptureJs, null)
@@ -117,6 +146,7 @@ class MainActivity : AppCompatActivity() {
         aiPanel.addView(aiWeb, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         root.addView(aiPanel, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         setContentView(root)
+        ViewCompat.requestApplyInsets(root)
 
         web.settings.javaScriptEnabled = true
         web.settings.allowFileAccess = true
@@ -292,7 +322,7 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun pickSave(name: String) {
-            pendingName = if (name.isBlank()) "документ.docx" else name
+            pendingName = if (name.isBlank()) "Письмо.docx" else name
             runOnUiThread { createDoc.launch(pendingName) }
         }
 
@@ -356,7 +386,7 @@ class MainActivity : AppCompatActivity() {
     private fun cacheFile(name: String): File {
         val dir = File(cacheDir, "docs")
         dir.mkdirs()
-        val safe = name.replace(Regex("[\\/]+"), "_")
+        val safe = name.replace(Regex("[\\\\/]+"), "_")
         return File(dir, if (safe.isBlank()) "opened.bin" else safe)
     }
 

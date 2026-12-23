@@ -5,116 +5,212 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Матрёшка Офис</title>
 <style>
-:root { --bg:#2A0F14; --bar:#4A1520; --gold:#FFC94A; --red:#E8384F; --paper:#FFF8EE; --ink:#2A1418; --line:#E4D3C4; }
-* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-html, body { margin:0; height:100%; background:var(--bg); color:var(--paper); font-family:"Noto Sans","Roboto","Liberation Sans",sans-serif; }
-body { display:flex; flex-direction:column; }
-header { background:var(--bar); padding:8px 10px; display:flex; flex-direction:column; gap:8px; }
-#title { font-weight:700; color:var(--gold); font-size:16px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.row { display:flex; gap:6px; flex-wrap:wrap; }
-button, .btn { background:#3A1820; color:var(--paper); border:1px solid #8A4050; border-radius:8px; padding:8px 10px; font-size:14px; min-height:40px; }
-button:active { background:var(--red); }
-button.gold { background:var(--gold); color:var(--bg); border-color:var(--gold); font-weight:700; }
-#status { font-size:12px; color:#E8C9A0; min-height:16px; }
-main { flex:1; overflow:auto; background:var(--paper); color:var(--ink); }
-#home, #editor { display:none; min-height:100%; }
-#home.show, #editor.show { display:block; }
-#home { padding:24px 16px; background:var(--bg); color:var(--paper); }
-#home h1 { color:var(--gold); margin:0 0 8px; font-size:24px; }
-#home p { margin:0 0 20px; color:#E8C9A0; }
-#home .card { display:block; width:100%; text-align:left; margin:0 0 10px; padding:16px; font-size:18px; }
-#letter, #book, #deck { padding:10px 10px 24px; }
-textarea.para, input.cell, input.wide, textarea.wide {
-  width:100%; border:1px solid var(--line); border-radius:8px; padding:8px; font:16px/1.4 inherit; color:var(--ink); background:#fff;
+:root {
+  --bg:#F4EFEA;
+  --bar:#4A1520;
+  --bar2:#63202E;
+  --gold:#FFC94A;
+  --red:#D63447;
+  --paper:#FFFFFF;
+  --ink:#221619;
+  --muted:#7A5A60;
+  --line:#E6D9CE;
 }
-.item { margin:0 0 10px; }
-.item .meta { font-size:12px; color:#7A4A52; margin:0 0 4px; display:flex; justify-content:space-between; }
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); font-family:"Noto Sans","Roboto","Liberation Sans",sans-serif; }
+body { display:flex; flex-direction:column; overflow:hidden; }
+header { background:var(--bar); color:#FFF8EE; flex-shrink:0; box-shadow:0 2px 8px rgba(42,15,20,0.22); z-index:20; }
+.topbar { display:flex; align-items:center; gap:6px; padding:6px 8px; }
+#title { flex:1; font-weight:700; color:var(--gold); font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding:0 4px; }
+.iconbtn { background:rgba(255,255,255,0.1); color:#FFF8EE; border:1px solid rgba(255,201,74,0.28); border-radius:9px; padding:6px 10px; font-size:14px; min-height:36px; min-width:36px; cursor:pointer; }
+.iconbtn:active { background:var(--red); }
+.iconbtn.gold { background:var(--gold); color:#2A0F14; border-color:var(--gold); font-weight:700; }
+.iconbtn.active { background:#FFF8EE; color:var(--bar); border-color:#FFF8EE; font-weight:700; }
+.statusline { font-size:11px; color:#F2D8B8; padding:0 12px 5px; min-height:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.drawer { display:none; background:#3A111A; color:#FFF8EE; border-top:1px solid rgba(255,201,74,0.2); padding:10px; max-height:62vh; overflow-y:auto; }
+.drawer.show { display:block; }
+.drawer-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; font-weight:700; color:var(--gold); font-size:14px; }
+.drawer-close { background:transparent; color:#FFF8EE; border:1px solid rgba(255,255,255,0.28); border-radius:8px; padding:3px 9px; font-size:13px; }
+.menu-grid { display:grid; grid-template-columns:1fr 1fr; gap:7px; }
+.mbtn { background:#531A26; color:#FFF8EE; border:1px solid rgba(255,201,74,0.28); border-radius:9px; padding:10px 8px; font-size:13px; text-align:left; min-height:40px; }
+.mbtn.gold { background:var(--gold); color:#2A0F14; border-color:var(--gold); font-weight:700; }
+.mbtn:active { background:var(--red); color:#fff; }
+details.tgroup { background:#4E1824; border:1px solid rgba(255,201,74,0.22); border-radius:10px; margin-bottom:8px; overflow:hidden; }
+details.tgroup summary { padding:10px 12px; font-weight:600; font-size:13px; color:#FFF3DF; list-style:none; display:flex; justify-content:space-between; align-items:center; cursor:pointer; }
+details.tgroup summary::after { content:"▾"; color:var(--gold); font-size:14px; }
+details.tgroup[open] summary::after { content:"▴"; }
+.tbody { padding:8px 10px 10px; background:#320E16; display:flex; flex-direction:column; gap:7px; }
+.trow { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+.trow input, .trow select { flex:1; min-width:80px; background:#FFF8EE; color:var(--ink); border:0; border-radius:7px; padding:7px 8px; font-size:13px; }
+.tbtn { background:#5E202E; color:#FFF8EE; border:1px solid rgba(255,201,74,0.28); border-radius:7px; padding:7px 10px; font-size:13px; min-height:34px; }
+.tbtn.gold { background:var(--gold); color:#2A0F14; border-color:var(--gold); font-weight:700; }
+.tbtn:active { background:var(--red); }
+.quickbar { display:none; background:#FAF5EF; border-bottom:1px solid var(--line); padding:6px 10px; gap:6px; align-items:center; flex-shrink:0; }
+.quickbar.show { display:flex; }
+.quickbar select { background:#fff; color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:5px 8px; font-size:13px; min-height:32px; }
+.qbtn { background:#fff; color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:5px 10px; font-size:13px; min-height:32px; font-weight:600; }
+.qbtn:active { background:#F2E3D5; }
+main { flex:1; overflow:auto; position:relative; }
+#letter, #book, #deck { display:none; min-height:100%; }
+#letter.show, #book.show, #deck.show { display:block; }
+.page-wrap { padding:12px 10px 32px; max-width:760px; margin:0 auto; }
+.paper { background:var(--paper); border-radius:12px; box-shadow:0 2px 14px rgba(42,15,20,0.09); border:1px solid #ECE2D8; padding:22px 18px 28px; min-height:70vh; }
+#letterPage { outline:none; font-size:16px; line-height:1.65; color:var(--ink); min-height:60vh; word-wrap:break-word; }
+#letterPage:empty::before { content:"Начните писать документ…"; color:#B39B9F; }
+#letterPage p { margin:0 0 10px; }
+#letterPage h1 { font-size:24px; line-height:1.3; margin:8px 0 12px; color:#2A0F14; }
+#letterPage h2 { font-size:19px; line-height:1.35; margin:8px 0 10px; color:#4A1520; }
+#letterPage h3 { font-size:16px; line-height:1.4; margin:6px 0 8px; color:#63202E; }
+#letterPage blockquote { margin:8px 0 12px; padding:8px 12px; border-left:3px solid var(--gold); background:#FBF6EE; color:#4E3439; border-radius:0 8px 8px 0; }
+.doc-tables { margin-top:16px; display:flex; flex-direction:column; gap:12px; }
+.doc-table { width:100%; border-collapse:collapse; font-size:14px; }
+.doc-table td { border:1px solid var(--line); padding:0; }
+.doc-table input { width:100%; border:0; padding:7px; font:inherit; background:transparent; }
+.page-foot { margin-top:12px; font-size:12px; color:var(--muted); display:flex; justify-content:space-between; }
+.formula-bar { display:flex; gap:6px; padding:8px 10px; background:#FAF5EF; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; }
+.formula-bar .addr { background:var(--bar); color:var(--gold); font-weight:700; border-radius:7px; padding:7px 10px; font-size:13px; min-width:48px; text-align:center; }
+.formula-bar input { flex:1; border:1px solid var(--line); border-radius:7px; padding:7px 9px; font-size:14px; background:#fff; }
+.sheet-scroll { overflow:auto; padding:0 0 56px; }
 table.sheet { border-collapse:collapse; min-width:100%; background:#fff; }
-table.sheet th, table.sheet td { border:1px solid #4A1520; padding:0; }
-table.sheet th { background:var(--gold); color:var(--bg); font-size:11px; padding:4px; position:sticky; top:0; }
-table.sheet td input { border:0; border-radius:0; min-width:72px; padding:6px; font-size:14px; }
-.slide { background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px; margin:0 0 12px; }
-#findbar { display:none; background:var(--bar); padding:8px 10px; }
-#findbar.show { display:flex; gap:6px; }
-#findbar input { flex:1; border-radius:8px; border:0; padding:8px; }
-#autosaveBox { display:none; background:var(--bar); padding:10px; }
-#autosaveBox.show { display:block; }
-#autosaveBox label { display:block; margin:6px 0; }
-#autosaveBox input[type=number] { width:88px; padding:6px; border-radius:8px; border:0; }
-#aiBox { display:none; background:var(--bar); padding:10px; }
-#aiBox.show { display:block; }
-#aiBox select, #aiBox textarea { width:100%; box-sizing:border-box; border-radius:8px; border:0; padding:8px; margin:6px 0; }
+table.sheet th, table.sheet td { border:1px solid #DFD3C8; padding:0; }
+table.sheet th { background:#F5ECE2; color:#4A1520; font-size:11px; padding:5px 4px; position:sticky; top:0; font-weight:700; }
+table.sheet td input { border:0; min-width:78px; width:100%; padding:7px 6px; font-size:14px; background:transparent; color:var(--ink); }
+table.sheet td.sel { outline:2px solid var(--bar); outline-offset:-2px; background:#FFF8EA; }
+.sheet-tabs { position:sticky; bottom:0; background:#FAF5EF; border-top:1px solid var(--line); padding:6px 8px; display:flex; gap:6px; overflow-x:auto; }
+.stab { background:#fff; color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:6px 12px; font-size:13px; white-space:nowrap; }
+.stab.active { background:var(--bar); color:var(--gold); border-color:var(--bar); font-weight:700; }
+.deck-wrap { padding:12px 10px 36px; max-width:720px; margin:0 auto; display:flex; flex-direction:column; gap:14px; }
+.slide-card { background:#fff; border:2px solid #E8DCD2; border-radius:14px; box-shadow:0 3px 12px rgba(42,15,20,0.08); padding:14px; display:flex; flex-direction:column; gap:8px; }
+.slide-card.active { border-color:var(--bar); }
+.slide-head { display:flex; justify-content:space-between; align-items:center; font-size:12px; color:var(--muted); font-weight:600; }
+.slide-title { width:100%; border:0; border-bottom:1px solid #EFE4DA; padding:6px 2px; font-size:19px; font-weight:700; color:#2A0F14; background:transparent; outline:none; }
+.slide-body { width:100%; border:0; padding:6px 2px; font-size:15px; line-height:1.5; color:var(--ink); background:transparent; outline:none; resize:vertical; min-height:96px; font-family:inherit; }
+#aiBox select, #aiBox textarea, #findbar input { width:100%; border-radius:8px; border:0; padding:8px; margin:4px 0; font-size:14px; background:#FFF8EE; color:var(--ink); }
+#autosaveBox label { display:block; margin:6px 0; font-size:13px; }
+#autosaveBox input[type=number] { width:76px; padding:5px; border-radius:7px; border:0; }
 </style>
 </head>
 <body>
 <header>
-  <div id="title">Матрёшка Офис</div>
-  <div class="row" id="toolbar" hidden>
-    <button onclick="Office.home()">Назад</button>
-    <button class="gold" onclick="Office.save()">Сохранить</button>
-    <button onclick="Office.callAction('undo')">Отменить</button>
-    <button onclick="Office.callAction('redo')">Повторить</button>
-    <button onclick="Office.toggleFind()">Найти</button>
-    <button onclick="Office.openAutosave()">Автосохранение</button>
-    <button class="gold" onclick="Office.toggleAi()">ИИ-чат</button>
+  <div class="topbar">
+    <button class="iconbtn" id="btnMenu" onclick="Office.toggleDrawer('menuBox')" title="Файл и режимы">☰</button>
+    <div id="title">Письмо.docx</div>
+    <button class="iconbtn" onclick="Office.undo()" title="Отменить">↶</button>
+    <button class="iconbtn" onclick="Office.redo()" title="Повторить">↷</button>
+    <button class="iconbtn gold" id="btnAi" onclick="Office.toggleDrawer('aiBox')">ИИ</button>
+    <button class="iconbtn" id="btnTools" onclick="Office.toggleDrawer('toolsBox')">▾</button>
   </div>
-  <div id="findbar">
-    <input id="findWhat" placeholder="Найти">
+  <div class="statusline" id="status"></div>
+
+  <div class="drawer" id="menuBox">
+    <div class="drawer-head"><span>Матрёшка Офис</span><button class="drawer-close" onclick="Office.closeDrawers()">✕</button></div>
+    <div class="menu-grid">
+      <button class="mbtn gold" onclick="Office.create('letter')">Новое письмо</button>
+      <button class="mbtn" onclick="Office.create('book')">Новая таблица</button>
+      <button class="mbtn" onclick="Office.create('deck')">Новая презентация</button>
+      <button class="mbtn" onclick="Office.open()">Открыть файл</button>
+      <button class="mbtn" onclick="Office.save()">Сохранить как…</button>
+      <button class="mbtn" onclick="Office.toggleDrawer('findbar')">Найти и заменить</button>
+      <button class="mbtn" onclick="Office.openAutosave()">Автосохранение</button>
+      <button class="mbtn" onclick="Office.toggleDrawer('toolsBox')">Инструменты</button>
+    </div>
+  </div>
+
+  <div class="drawer" id="toolsBox">
+    <div class="drawer-head"><span id="toolsTitle">Инструменты</span><button class="drawer-close" onclick="Office.closeDrawers()">✕</button></div>
+    <div id="toolsContent"></div>
+  </div>
+
+  <div class="drawer" id="findbar">
+    <div class="drawer-head"><span>Найти и заменить</span><button class="drawer-close" onclick="Office.closeDrawers()">✕</button></div>
+    <input id="findWhat" placeholder="Что найти">
     <input id="findWith" placeholder="Заменить на">
-    <button onclick="Office.replace()">Заменить</button>
+    <div class="trow"><button class="tbtn gold" onclick="Office.replace()">Заменить всё</button></div>
   </div>
-  <div id="autosaveBox">
-    <div>Автосохранение</div>
+
+  <div class="drawer" id="autosaveBox">
+    <div class="drawer-head"><span>Автосохранение</span><button class="drawer-close" onclick="Office.closeDrawers()">✕</button></div>
     <label><input type="radio" name="asmode" value="change"> При изменении документа</label>
     <label><input type="radio" name="asmode" value="interval"> Каждые <input id="asInterval" type="number" min="5" max="3600" value="30"> секунд</label>
     <label><input type="radio" name="asmode" value="off"> Выключено</label>
-    <div class="row">
-      <button class="gold" onclick="Office.saveAutosaveSettings()">Готово</button>
-      <button onclick="Office.openAutosave()">Закрыть</button>
+    <div class="trow" style="margin-top:8px">
+      <button class="tbtn gold" onclick="Office.saveAutosaveSettings()">Сохранить</button>
     </div>
-    <div style="font-size:12px;color:#E8C9A0;margin-top:6px">Новый документ без файла пишется в черновик. Окно выбора файла само не открывается.</div>
+    <div style="font-size:11px;color:#E8C9A0;margin-top:6px">Новый документ без файла пишется в черновик. Окно выбора файла само не открывается.</div>
   </div>
-  <div id="aiBox">
-    <div>Веб-чат ИИ (Google Gemini и др.)</div>
+
+  <div class="drawer" id="aiBox">
+    <div class="drawer-head"><span>Веб-чат ИИ (Google Gemini и др.)</span><button class="drawer-close" onclick="Office.closeDrawers()">✕</button></div>
     <select id="aiSite"></select>
     <textarea id="aiPrompt" rows="3" placeholder="Опишите правку документа или вставьте JSON-ответ…"></textarea>
-    <div class="row">
-      <button class="gold" onclick="Office.sendAi()">Отправить в веб-чат</button>
-      <button onclick="Office.openAiBrowser()">Открыть браузер</button>
-      <button onclick="Office.grabAi()">Забрать JSON</button>
-      <button onclick="Office.toggleAi()">Закрыть</button>
+    <div class="trow">
+      <button class="tbtn gold" onclick="Office.sendAi()">Отправить</button>
+      <button class="tbtn" onclick="Office.openAiBrowser()">Браузер</button>
+      <button class="tbtn" onclick="Office.grabAi()">Забрать JSON</button>
     </div>
   </div>
-  <div id="status"></div>
 </header>
+
+<div class="quickbar show" id="letterQuick">
+  <select id="paraStyle" onchange="Office.applyBlockStyle(this.value)">
+    <option value="P">Обычный</option>
+    <option value="H1">Заголовок 1</option>
+    <option value="H2">Заголовок 2</option>
+    <option value="H3">Заголовок 3</option>
+    <option value="BLOCKQUOTE">Цитата</option>
+  </select>
+  <button class="qbtn" onclick="Office.fmtLetter('bold')"><b>Ж</b></button>
+  <button class="qbtn" onclick="Office.fmtLetter('italic')"><i>К</i></button>
+  <button class="qbtn" onclick="Office.fmtLetter('underline')"><u>Ч</u></button>
+  <button class="qbtn" onclick="Office.toggleDrawer('toolsBox')" style="margin-left:auto">Ещё ▾</button>
+</div>
+
 <main>
-  <section id="home" class="show">
-    <h1>Матрёшка Офис</h1>
-    <p>Письмо, Таблицы и Презентации на телефоне. Открывает и сохраняет docx, xlsx и pptx.</p>
-    <button class="card gold" onclick="Office.create('letter')">Новое письмо</button>
-    <button class="card" onclick="Office.create('book')">Новая таблица</button>
-    <button class="card" onclick="Office.create('deck')">Новая презентация</button>
-    <button class="card" onclick="Office.open()">Открыть файл</button>
-    <button class="card" onclick="Office.openAutosave()">Автосохранение</button>
+  <section id="letter" class="show">
+    <div class="page-wrap">
+      <div class="paper">
+        <div id="letterPage" contenteditable="true" spellcheck="true"></div>
+        <div id="letterTables" class="doc-tables"></div>
+        <div class="page-foot">
+          <span id="letterStats">0 слов · 0 знаков</span>
+          <span id="letterKind">Письмо</span>
+        </div>
+      </div>
+    </div>
   </section>
-  <section id="editor">
-    <div id="letter"></div>
-    <div id="book"></div>
-    <div id="deck"></div>
+
+  <section id="book">
+    <div class="formula-bar">
+      <div class="addr" id="cellAddr">A1</div>
+      <input id="cellFormula" placeholder="Значение или формула (=SUM(A1:A5))" onkeydown="if(event.key==='Enter')Office.commitFormula()">
+      <button class="qbtn" onclick="Office.commitFormula()">✓</button>
+    </div>
+    <div class="sheet-scroll" id="bookGrid"></div>
+    <div class="sheet-tabs" id="bookTabs"></div>
+  </section>
+
+  <section id="deck">
+    <div class="deck-wrap" id="deckWrap"></div>
   </section>
 </main>
+
 <script>
 const Office = {
   data: null,
-  busy: false,
+  kind: "letter",
   autosaveTimer: null,
   autosaveWait: null,
+  letterWait: null,
+  letterDirty: false,
+  selectedCell: "A1",
+  selectedSlide: 0,
   autosave: {mode: "change", interval: 30},
   aiSites: [],
   aiCaptureJs: "",
   aiStep: 0,
   aiTask: "",
   aiHistory: [],
+
   call: function(method, args) {
     const payload = JSON.stringify(args || {});
     if (window.OfficeBridge && OfficeBridge.call) {
@@ -125,38 +221,47 @@ const Office = {
   say: function(text) {
     document.getElementById("status").textContent = text || "";
   },
+  closeDrawers: function() {
+    document.querySelectorAll(".drawer").forEach(function(el) { el.classList.remove("show"); });
+    document.querySelectorAll(".iconbtn").forEach(function(el) { el.classList.remove("active"); });
+  },
+  toggleDrawer: function(id) {
+    const el = document.getElementById(id);
+    const wasOpen = el.classList.contains("show");
+    this.closeDrawers();
+    if (!wasOpen) {
+      if (id === "toolsBox") this.renderTools();
+      if (id === "aiBox" && !this.aiSites.length) this.loadAiSites();
+      if (id === "autosaveBox") this.loadAutosave();
+      el.classList.add("show");
+      if (id === "menuBox") document.getElementById("btnMenu").classList.add("active");
+      if (id === "toolsBox") document.getElementById("btnTools").classList.add("active");
+    }
+  },
   apply: function(res, okMsg) {
     if (!res || !res.ok) {
       this.say((res && res.error) || "ошибка");
       return null;
     }
     this.data = res.data;
+    this.kind = res.data.kind || this.kind;
     this.render();
     this.say(res.data.message || okMsg || "");
     this.scheduleAutosave();
     return res.data;
   },
-  showEditor: function() {
-    document.getElementById("home").classList.remove("show");
-    document.getElementById("editor").classList.add("show");
-    document.getElementById("toolbar").hidden = false;
-  },
-  home: function() {
-    document.getElementById("editor").classList.remove("show");
-    document.getElementById("home").classList.add("show");
-    document.getElementById("toolbar").hidden = true;
-    document.getElementById("findbar").classList.remove("show");
-    document.getElementById("title").textContent = "Матрёшка Офис";
-    this.say("");
-  },
   create: function(kind) {
-    var res;
-    try { res = this.call("new_doc", {kind: kind}); }
-    catch (e) { this.say(String(e && e.message || e)); return; }
-    if (!this.apply(res, "новый документ")) return;
-    this.showEditor();
+    this.closeDrawers();
+    try {
+      const res = this.call("new_doc", {kind: kind});
+      this.apply(res, "создано");
+    } catch (e) {
+      this.say(String((e && e.message) || e));
+    }
   },
   open: function() {
+    this.closeDrawers();
+    this.flushLetter();
     if (window.OfficeBridge && OfficeBridge.pickOpen) {
       OfficeBridge.pickOpen();
       return;
@@ -164,19 +269,26 @@ const Office = {
     this.say("открытие файла доступно в приложении");
   },
   save: function() {
+    this.closeDrawers();
+    this.flushLetter();
     if (window.OfficeBridge && OfficeBridge.pickSave) {
-      const name = (this.data && this.data.name) || (this.call("default_name").data) || "документ";
-      OfficeBridge.pickSave(typeof name === "string" ? name : (name && name.name) || "документ");
+      let name = (this.data && this.data.name) || "Письмо.docx";
+      try {
+        const dn = this.call("default_name");
+        if (dn && dn.ok && dn.data) name = typeof dn.data === "string" ? dn.data : (dn.data.name || name);
+      } catch (e) {}
+      OfficeBridge.pickSave(name);
       return;
     }
     this.say("сохранение доступно в приложении");
   },
   onOpened: function(json) {
-    var res;
-    try { res = typeof json === "string" ? JSON.parse(json) : json; }
-    catch (e) { this.say(String(e && e.message || e)); return; }
-    if (!this.apply(res, "открыто")) return;
-    this.showEditor();
+    try {
+      const res = typeof json === "string" ? JSON.parse(json) : json;
+      this.apply(res, "открыто");
+    } catch (e) {
+      this.say(String((e && e.message) || e));
+    }
   },
   onSaved: function(json) {
     const res = typeof json === "string" ? JSON.parse(json) : json;
@@ -185,6 +297,27 @@ const Office = {
     this.say("сохранено" + (res.data && res.data.name ? ": " + res.data.name : ""));
     try { this.call("mark_saved", {path: (res.data && res.data.path) || ""}); } catch (e) {}
   },
+  undo: function() {
+    this.flushLetter();
+    this.apply(this.call("undo"));
+  },
+  redo: function() {
+    this.flushLetter();
+    this.apply(this.call("redo"));
+  },
+  runTool: function(tool, args) {
+    this.flushLetter();
+    const res = this.call("run_tool", {tool: tool, args: args || {}});
+    if (this.apply(res, "готово")) this.closeDrawers();
+  },
+  replace: function() {
+    this.flushLetter();
+    const find = document.getElementById("findWhat").value;
+    const repl = document.getElementById("findWith").value;
+    if (!find) { this.say("введите текст для поиска"); return; }
+    if (this.apply(this.call("find_replace", {find: find, replace: repl}))) this.closeDrawers();
+  },
+
   loadAutosave: function() {
     try {
       const res = this.call("autosave_settings");
@@ -196,8 +329,7 @@ const Office = {
     this.armInterval();
   },
   openAutosave: function() {
-    this.loadAutosave();
-    document.getElementById("autosaveBox").classList.toggle("show");
+    this.toggleDrawer("autosaveBox");
   },
   saveAutosaveSettings: function() {
     const picked = document.querySelector("input[name=asmode]:checked");
@@ -206,7 +338,7 @@ const Office = {
     const res = this.call("set_autosave_settings", {mode: mode, interval: interval});
     if (!res.ok) { this.say(res.error || "не удалось сохранить настройку"); return; }
     this.autosave = res.data;
-    document.getElementById("autosaveBox").classList.remove("show");
+    this.closeDrawers();
     this.armInterval();
     this.say("Автосохранение: " + (this.autosave.mode === "off" ? "выключено" : (this.autosave.mode === "interval" ? ("каждые " + this.autosave.interval + " с") : "при изменении")));
   },
@@ -219,37 +351,20 @@ const Office = {
   },
   scheduleAutosave: function() {
     if ((this.autosave.mode || "change") !== "change") return;
-    if (!document.getElementById("editor").classList.contains("show")) return;
     if (this.autosaveWait) clearTimeout(this.autosaveWait);
     this.autosaveWait = setTimeout(function() { Office.runAutosave(); }, 1500);
   },
   runAutosave: function() {
     if ((this.autosave.mode || "change") === "off") return;
-    if (!document.getElementById("editor").classList.contains("show")) return;
+    this.flushLetter();
     try {
-      if (window.OfficeBridge && OfficeBridge.autosave) {
-        const raw = OfficeBridge.autosave();
-        const res = typeof raw === "string" ? JSON.parse(raw) : raw;
-        this.onAutosaved(res);
-        return;
+      const raw = (window.OfficeBridge && OfficeBridge.autosave) ? JSON.parse(OfficeBridge.autosave()) : this.call("autosave");
+      if (raw && raw.ok && raw.data && raw.data.saved) {
+        this.say(raw.data.draft ? "Автосохранено (черновик)" : "Автосохранено");
       }
-      this.onAutosaved(this.call("autosave"));
-    } catch (e) {
-      this.say("Ошибка сохранения");
-    }
+    } catch (e) {}
   },
-  onAutosaved: function(res) {
-    if (!res || !res.ok) { this.say("Ошибка сохранения"); return; }
-    const data = res.data || {};
-    if (data.state === "clean" || data.state === "off") {
-      return;
-    }
-    if (data.draft) {
-      this.say("Черновик сохранён. Нажмите «Сохранить», чтобы выбрать файл.");
-      return;
-    }
-    this.say("Сохранено" + (data.name ? ": " + data.name : ""));
-  },
+
   loadAiSites: function() {
     try {
       const res = this.call("ai_sites");
@@ -267,10 +382,6 @@ const Office = {
       });
     } catch (e) {}
   },
-  toggleAi: function() {
-    if (!this.aiSites.length) this.loadAiSites();
-    document.getElementById("aiBox").classList.toggle("show");
-  },
   openAiBrowser: function() {
     if (!this.aiSites.length) this.loadAiSites();
     const url = document.getElementById("aiSite").value || "https://gemini.google.com/app";
@@ -284,6 +395,7 @@ const Office = {
     }
   },
   sendAi: function() {
+    this.flushLetter();
     if (!this.aiSites.length) this.loadAiSites();
     const text = (document.getElementById("aiPrompt").value || "").trim();
     if (!text) { this.say("введите задачу для ИИ"); return; }
@@ -298,6 +410,7 @@ const Office = {
     if (!built || !built.ok) { this.say((built && built.error) || "ошибка подготовки запроса"); return; }
     const url = document.getElementById("aiSite").value || "https://gemini.google.com/app";
     if (window.OfficeBridge && OfficeBridge.webChatSend) {
+      this.closeDrawers();
       this.say("Отправляю запрос в веб-чат…");
       OfficeBridge.webChatSend(url, built.data.prompt, this.aiCaptureJs);
     }
@@ -307,6 +420,7 @@ const Office = {
     if (!res || !res.ok) { this.say((res && res.error) || "не удалось применить ответ"); return; }
     if (res.data && res.data.view) {
       this.data = res.data.view;
+      this.kind = res.data.view.kind || this.kind;
       this.render();
       this.scheduleAutosave();
     }
@@ -324,115 +438,230 @@ const Office = {
   onAiError: function(err) {
     this.say(err || "ошибка веб-чата");
   },
-  callAction: function(method, args) {
-    this.apply(this.call(method, args || {}));
-  },
-  toggleFind: function() {
-    document.getElementById("findbar").classList.toggle("show");
-  },
-  replace: function() {
-    const find = document.getElementById("findWhat").value;
-    const repl = document.getElementById("findWith").value;
-    if (!find) { this.say("введите текст поиска"); return; }
-    this.apply(this.call("find_replace", {find: find, replace: repl}));
-  },
+
   render: function() {
-    const data = this.data || {};
-    const kind = data.kind;
-    document.getElementById("letter").style.display = kind === "letter" ? "block" : "none";
-    document.getElementById("book").style.display = kind === "book" ? "block" : "none";
-    document.getElementById("deck").style.display = kind === "deck" ? "block" : "none";
-    const title = data.name || ({letter: "Письмо", book: "Таблицы", deck: "Презентация"})[kind] || "Документ";
-    document.getElementById("title").textContent = title;
-    if (kind === "letter") this.renderLetter(data);
-    if (kind === "book") this.renderBook(data);
-    if (kind === "deck") this.renderDeck(data);
+    if (!this.data) return;
+    document.getElementById("title").textContent = this.data.name || "Документ";
+    ["letter", "book", "deck"].forEach(function(k) {
+      document.getElementById(k).classList.toggle("show", k === Office.data.kind);
+    });
+    document.getElementById("letterQuick").classList.toggle("show", this.data.kind === "letter");
+    if (this.data.kind === "letter") this.renderLetter(this.data);
+    if (this.data.kind === "book") this.renderBook(this.data);
+    if (this.data.kind === "deck") this.renderDeck(this.data);
+  },
+
+  tagForStyle: function(st) {
+    const s = String(st || "").toLowerCase();
+    if (s === "heading1" || s === "title") return "h1";
+    if (s === "heading2" || s === "subtitle") return "h2";
+    if (s === "heading3") return "h3";
+    if (s === "quote") return "blockquote";
+    return "p";
+  },
+  styleForTag: function(tag) {
+    const t = String(tag || "").toUpperCase();
+    if (t === "H1") return "Heading1";
+    if (t === "H2") return "Heading2";
+    if (t === "H3") return "Heading3";
+    if (t === "BLOCKQUOTE") return "Quote";
+    return "Normal";
   },
   renderLetter: function(data) {
-    const box = document.getElementById("letter");
-    const stats = data.statistics || {};
-    const words = stats.words != null ? stats.words : (stats.слов != null ? stats.слов : "");
+    const page = document.getElementById("letterPage");
+    const paras = data.paragraphs || [];
     let html = "";
-    if (words !== "") html += "<div class='item'><div class='meta'>Слов: " + words + "</div></div>";
-    (data.paragraphs || []).forEach(function(p) {
-      html += "<div class='item'><div class='meta'><span>Абзац " + (p.index + 1) + (p.style ? " · " + p.style : "") + "</span>";
-      html += "<button onclick='Office.delPara(" + p.index + ")'>Удалить</button></div>";
-      html += "<textarea class='para' rows='3' onchange='Office.savePara(" + p.index + ", this.value)'>" + Office.esc(p.text || "") + "</textarea></div>";
-    });
-    html += "<button class='gold' onclick='Office.addPara()'>+ Абзац</button>";
-    (data.tables || []).forEach(function(t) {
-      html += "<h3>Таблица " + (t.index + 1) + "</h3><table class='sheet'>";
-      (t.cells || []).forEach(function(row, ri) {
-        html += "<tr>";
-        (row || []).forEach(function(cell, ci) {
-          const text = (cell && (cell.text != null ? cell.text : cell)) || "";
-          html += "<td><input value='" + Office.attr(text) + "' onchange='Office.saveTbl(" + t.index + "," + ri + "," + ci + ", this.value)'></td>";
-        });
-        html += "</tr>";
+    if (!paras.length || (paras.length === 1 && !paras[0].text)) {
+      html = "<p><br></p>";
+    } else {
+      paras.forEach(function(p) {
+        const tag = Office.tagForStyle(p.style);
+        const body = p.text ? Office.esc(p.text) : "<br>";
+        html += "<" + tag + ">" + body + "</" + tag + ">";
       });
-      html += "</table>";
-    });
-    box.innerHTML = html;
-  },
-  savePara: function(index, text) { this.apply(this.call("set_paragraph", {index: index, text: text})); },
-  addPara: function() { this.apply(this.call("insert_paragraph", {text: ""}), "абзац добавлен"); },
-  delPara: function(index) { this.apply(this.call("delete_paragraph", {index: index})); },
-  saveTbl: function(table, row, column, text) { this.apply(this.call("set_table_cell", {table: table, row: row, column: column, text: text})); },
-  renderBook: function(data) {
-    const box = document.getElementById("book");
-    const grid = data.grid || {};
-    const sheets = grid.sheets || [];
-    let html = "<div class='row' style='margin:0 0 8px'>";
-    sheets.forEach(function(name) {
-      const cur = name === grid.sheet;
-      html += "<button class='" + (cur ? "gold" : "") + "' onclick='Office.switchSheet(" + JSON.stringify(name) + ")'>" + Office.esc(name) + "</button>";
-    });
-    html += "<button onclick='Office.callAction(\"add_sheet\")'>+ Лист</button>";
-    html += "<button class='gold' onclick='Office.callAction(\"evaluate\")'>Пересчитать</button></div>";
-    html += "<div style='overflow:auto'><table class='sheet'><tr><th></th>";
-    const cols = grid.cols || 0;
-    const rows = grid.rows || 0;
-    const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-    for (let c = 0; c < cols; c++) {
-      let name = "", n = c + 1;
-      while (n) { const r = (n - 1) % 26; name = letters[r] + name; n = Math.floor((n - 1) / 26); }
-      html += "<th>" + name + "</th>";
     }
-    html += "</tr>";
-    (grid.grid || []).forEach(function(row, ri) {
-      html += "<tr><th>" + (ri + 1) + "</th>";
+    page.innerHTML = html;
+    this.letterDirty = false;
+    this.updateLetterStats();
+
+    const tbox = document.getElementById("letterTables");
+    let th = "";
+    (data.tables || []).forEach(function(t) {
+      th += "<table class='doc-table'>";
+      (t.cells || []).forEach(function(row, r) {
+        th += "<tr>";
+        row.forEach(function(val, c) {
+          th += "<td><input value='" + Office.attr(val) + "' onchange='Office.saveDocCell(" + t.index + "," + r + "," + c + ",this.value)'></td>";
+        });
+        th += "</tr>";
+      });
+      th += "</table>";
+    });
+    tbox.innerHTML = th;
+  },
+  collectLetterParagraphs: function() {
+    const page = document.getElementById("letterPage");
+    const out = [];
+    const walk = function(node) {
+      if (node.nodeType === 3) {
+        const txt = node.textContent || "";
+        if (txt.trim()) out.push({text: txt, style: "Normal"});
+        return;
+      }
+      if (node.nodeType !== 1) return;
+      const tag = node.tagName.toUpperCase();
+      if (tag === "P" || tag === "DIV" || tag === "H1" || tag === "H2" || tag === "H3" || tag === "BLOCKQUOTE" || tag === "LI") {
+        const txt = (node.innerText || node.textContent || "").replace(/\u00a0/g, " ").replace(/\r/g, "");
+        out.push({text: txt.replace(/\n$/, ""), style: Office.styleForTag(tag)});
+        return;
+      }
+      for (let i = 0; i < node.childNodes.length; i++) walk(node.childNodes[i]);
+    };
+    for (let i = 0; i < page.childNodes.length; i++) walk(page.childNodes[i]);
+    if (!out.length) out.push({text: "", style: "Normal"});
+    return out;
+  },
+  currentParaIndex: function() {
+    const page = document.getElementById("letterPage");
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return 0;
+    let node = sel.anchorNode;
+    while (node && node.parentNode && node.parentNode !== page) node = node.parentNode;
+    if (!node || node.parentNode !== page) return 0;
+    let idx = 0;
+    for (let i = 0; i < page.childNodes.length; i++) {
+      if (page.childNodes[i] === node) return idx;
+      if (page.childNodes[i].nodeType === 1) idx++;
+    }
+    return 0;
+  },
+  onLetterInput: function() {
+    this.letterDirty = true;
+    this.updateLetterStats();
+    if (this.letterWait) clearTimeout(this.letterWait);
+    this.letterWait = setTimeout(function() { Office.flushLetter(); }, 450);
+  },
+  flushLetter: function() {
+    if (this.letterWait) { clearTimeout(this.letterWait); this.letterWait = null; }
+    if (!this.letterDirty || this.kind !== "letter") return;
+    this.letterDirty = false;
+    try {
+      const res = this.call("sync_letter", {paragraphs: this.collectLetterParagraphs()});
+      if (res && res.ok && res.data) {
+        this.data = res.data;
+        this.scheduleAutosave();
+      }
+    } catch (e) {}
+  },
+  updateLetterStats: function() {
+    const text = (document.getElementById("letterPage").innerText || "").trim();
+    const words = text ? text.split(/\s+/).filter(Boolean).length : 0;
+    document.getElementById("letterStats").textContent = words + " слов · " + text.length + " знаков";
+  },
+  applyBlockStyle: function(tag) {
+    document.getElementById("letterPage").focus();
+    document.execCommand("formatBlock", false, tag);
+    this.onLetterInput();
+  },
+  fmtLetter: function(cmd) {
+    document.getElementById("letterPage").focus();
+    document.execCommand(cmd, false, null);
+    this.letterDirty = true;
+    this.flushLetter();
+    const idx = this.currentParaIndex();
+    const arg = {index: idx};
+    arg[cmd] = true;
+    try { this.call("run_tool", {tool: "set_font", args: arg}); } catch (e) {}
+  },
+  saveDocCell: function(table, row, col, text) {
+    this.apply(this.call("set_table_cell", {table: table, row: row, col: col, text: text}));
+  },
+
+  renderBook: function(data) {
+    const info = data.grid || {};
+    const grid = info.grid || [];
+    let html = "<table class='sheet'><thead><tr><th></th>";
+    const cols = info.cols || 6;
+    for (let c = 0; c < cols; c++) html += "<th>" + String.fromCharCode(65 + c) + "</th>";
+    html += "</tr></thead><tbody>";
+    grid.forEach(function(row, r) {
+      html += "<tr><th>" + (r + 1) + "</th>";
       row.forEach(function(cell) {
-        const shown = cell.value != null && String(cell.value).charAt(0) === "=" ? cell.value : (cell.display != null ? cell.display : cell.value);
-        html += "<td><input value='" + Office.attr(shown == null ? "" : shown) + "' data-addr='" + Office.attr(cell.addr) + "' onchange='Office.saveCell(this)'></td>";
+        const sel = cell.addr === Office.selectedCell ? " class='sel'" : "";
+        html += "<td" + sel + "><input data-addr='" + cell.addr + "' value='" + Office.attr(cell.display) + "' onfocus='Office.selectCell(this)' onchange='Office.saveCell(this)'></td>";
       });
       html += "</tr>";
     });
-    html += "</table></div>";
-    box.innerHTML = html;
+    html += "</tbody></table>";
+    document.getElementById("bookGrid").innerHTML = html;
+
+    let tabs = "";
+    (info.sheets || []).forEach(function(name) {
+      const cls = name === info.sheet ? "stab active" : "stab";
+      tabs += "<button class='" + cls + "' onclick='Office.switchSheet(" + JSON.stringify(name) + ")'>" + Office.esc(name) + "</button>";
+    });
+    tabs += "<button class='stab' onclick='Office.addSheet()'>+ Лист</button>";
+    document.getElementById("bookTabs").innerHTML = tabs;
+    document.getElementById("cellAddr").textContent = this.selectedCell;
+  },
+  selectCell: function(input) {
+    this.selectedCell = input.getAttribute("data-addr") || "A1";
+    document.getElementById("cellAddr").textContent = this.selectedCell;
+    document.getElementById("cellFormula").value = input.value;
+    document.querySelectorAll("table.sheet td.sel").forEach(function(td) { td.classList.remove("sel"); });
+    if (input.parentNode) input.parentNode.classList.add("sel");
+  },
+  commitFormula: function() {
+    const val = document.getElementById("cellFormula").value;
+    const sheet = (this.data && this.data.grid && this.data.grid.sheet) || undefined;
+    if (val.startsWith("=")) {
+      this.runTool("set_formula", {addr: this.selectedCell, formula: val, sheet: sheet});
+    } else {
+      this.apply(this.call("set_cell", {addr: this.selectedCell, value: val, sheet: sheet}));
+    }
+  },
+  saveCell: function(input) {
+    const addr = input.getAttribute("data-addr");
+    const sheet = (this.data && this.data.grid && this.data.grid.sheet) || undefined;
+    if (input.value.startsWith("=")) {
+      this.apply(this.call("run_tool", {tool: "set_formula", args: {addr: addr, formula: input.value, sheet: sheet}}));
+    } else {
+      this.apply(this.call("set_cell", {addr: addr, value: input.value, sheet: sheet}));
+    }
   },
   switchSheet: function(name) {
-    const res = this.call("book_grid", {sheet: name});
+    const res = this.call("get_sheet", {sheet: name});
     if (!res.ok) { this.say(res.error); return; }
     this.data.grid = res.data;
     this.renderBook(this.data);
   },
-  saveCell: function(input) {
-    this.apply(this.call("set_cell", {addr: input.getAttribute("data-addr"), value: input.value, sheet: (this.data.grid || {}).sheet}));
+  addSheet: function() {
+    const n = ((this.data && this.data.grid && this.data.grid.sheets) || []).length + 1;
+    this.apply(this.call("add_sheet", {name: "Лист " + n}));
   },
+
   renderDeck: function(data) {
-    const box = document.getElementById("deck");
+    const box = document.getElementById("deckWrap");
+    const slides = data.slides || [];
+    if (this.selectedSlide >= slides.length) this.selectedSlide = Math.max(0, slides.length - 1);
     let html = "";
-    (data.slides || []).forEach(function(slide) {
+    slides.forEach(function(slide) {
       const shapes = slide.shapes || [];
       const title = (shapes[0] && shapes[0].text) || "";
-      const body = (shapes[1] && shapes[1].text) || shapes.slice(1).map(function(s){return s.text || "";}).join("\n");
-      html += "<div class='slide'><div class='meta'><span>Слайд " + (slide.index + 1) + "</span>";
-      html += "<button onclick='Office.delSlide(" + slide.index + ")'>Удалить</button></div>";
-      html += "<input class='wide' placeholder='Заголовок' value='" + Office.attr(title) + "' onchange='Office.saveSlide(" + slide.index + ", this.value, null)'>";
-      html += "<textarea class='wide' rows='5' placeholder='Текст' onchange='Office.saveSlide(" + slide.index + ", null, this.value)'>" + Office.esc(body) + "</textarea></div>";
+      const body = (shapes[1] && shapes[1].text) || shapes.slice(1).map(function(s) { return s.text || ""; }).join("\n");
+      const cls = slide.index === Office.selectedSlide ? "slide-card active" : "slide-card";
+      html += "<div class='" + cls + "' onclick='Office.pickSlide(" + slide.index + ")'>";
+      html += "<div class='slide-head'><span>Слайд " + (slide.index + 1) + "</span><button class='qbtn' onclick='event.stopPropagation();Office.delSlide(" + slide.index + ")'>Удалить</button></div>";
+      html += "<input class='slide-title' placeholder='Заголовок слайда' value='" + Office.attr(title) + "' onchange='Office.saveSlide(" + slide.index + ",this.value,null)'>";
+      html += "<textarea class='slide-body' placeholder='Текст слайда…' onchange='Office.saveSlide(" + slide.index + ",null,this.value)'>" + Office.esc(body) + "</textarea>";
+      html += "</div>";
     });
-    html += "<button class='gold' onclick='Office.callAction(\"add_slide\")'>+ Слайд</button>";
+    html += "<button class='mbtn gold' style='text-align:center' onclick='Office.apply(Office.call(\"add_slide\"))'>+ Добавить слайд</button>";
     box.innerHTML = html;
+  },
+  pickSlide: function(index) {
+    this.selectedSlide = index;
+    document.querySelectorAll(".slide-card").forEach(function(el, i) { el.classList.toggle("active", i === index); });
   },
   saveSlide: function(index, title, body) {
     const args = {index: index};
@@ -440,17 +669,183 @@ const Office = {
     if (body !== null) args.body = body;
     this.apply(this.call("set_slide", args));
   },
-  delSlide: function(index) { this.apply(this.call("delete_slide", {index: index})); },
+  delSlide: function(index) {
+    this.apply(this.call("delete_slide", {index: index}));
+  },
+
+  renderTools: function() {
+    const box = document.getElementById("toolsContent");
+    const title = document.getElementById("toolsTitle");
+    if (this.kind === "letter") {
+      title.textContent = "Инструменты · Письмо";
+      box.innerHTML =
+        "<details class='tgroup' open><summary>Шрифт и цвет</summary><div class='tbody'>" +
+          "<div class='trow'><select id='lfName'><option>Liberation Serif</option><option>Liberation Sans</option><option>DejaVu Sans</option><option>Arial</option><option>Times New Roman</option></select>" +
+          "<input id='lfSize' type='number' value='12' min='8' max='72'><input id='lfColor' type='color' value='#221619' style='max-width:44px;padding:2px'></div>" +
+          "<div class='trow'><button class='tbtn gold' onclick='Office.applyLetterFont()'>Применить к абзацу</button></div>" +
+        "</div></details>" +
+        "<details class='tgroup'><summary>Выравнивание и списки</summary><div class='tbody'>" +
+          "<div class='trow'>" +
+            "<button class='tbtn' onclick='Office.runTool(\"set_alignment\",{index:Office.currentParaIndex(),align:\"left\"})'>Слева</button>" +
+            "<button class='tbtn' onclick='Office.runTool(\"set_alignment\",{index:Office.currentParaIndex(),align:\"center\"})'>По центру</button>" +
+            "<button class='tbtn' onclick='Office.runTool(\"set_alignment\",{index:Office.currentParaIndex(),align:\"right\"})'>Справа</button>" +
+            "<button class='tbtn' onclick='Office.runTool(\"set_alignment\",{index:Office.currentParaIndex(),align:\"justify\"})'>По ширине</button>" +
+          "</div>" +
+          "<div class='trow'>" +
+            "<button class='tbtn' onclick='Office.runTool(\"set_list\",{paragraph:Office.currentParaIndex(),kind:\"bullet\"})'>• Маркеры</button>" +
+            "<button class='tbtn' onclick='Office.runTool(\"set_list\",{paragraph:Office.currentParaIndex(),kind:\"decimal\"})'>1. Нумерация</button>" +
+            "<button class='tbtn' onclick='Office.runTool(\"set_list\",{paragraph:Office.currentParaIndex(),kind:\"none\"})'>Обычный</button>" +
+          "</div>" +
+        "</div></details>" +
+        "<details class='tgroup'><summary>Вставка</summary><div class='tbody'>" +
+          "<div class='trow'><input id='ltRows' type='number' value='3' min='1' max='30'><input id='ltCols' type='number' value='3' min='1' max='12'>" +
+          "<button class='tbtn gold' onclick='Office.runTool(\"insert_table\",{after:Office.currentParaIndex(),rows:+document.getElementById(\"ltRows\").value,cols:+document.getElementById(\"ltCols\").value})'>Таблица</button></div>" +
+          "<div class='trow'><input id='lLinkText' placeholder='Текст ссылки'><input id='lLinkUrl' placeholder='https://...'>" +
+          "<button class='tbtn' onclick='Office.runTool(\"insert_hyperlink\",{paragraph:Office.currentParaIndex(),text:document.getElementById(\"lLinkText\").value||\"Ссылка\",url:document.getElementById(\"lLinkUrl\").value})'>Ссылка</button></div>" +
+          "<div class='trow'><input id='lFootText' placeholder='Текст сноски'><button class='tbtn' onclick='Office.runTool(\"insert_footnote\",{paragraph:Office.currentParaIndex(),text:document.getElementById(\"lFootText\").value})'>Сноска</button></div>" +
+          "<div class='trow'><button class='tbtn' onclick='Office.runTool(\"insert_page_break\",{index:Office.currentParaIndex()})'>Разрыв страницы</button>" +
+          "<button class='tbtn' onclick='Office.runTool(\"insert_toc\",{})'>Оглавление</button></div>" +
+        "</div></details>" +
+        "<details class='tgroup'><summary>Страница и колонтитулы</summary><div class='tbody'>" +
+          "<div class='trow'><input id='lHdr' placeholder='Верхний колонтитул'><button class='tbtn' onclick='Office.runTool(\"set_header\",{text:document.getElementById(\"lHdr\").value})'>Задать</button></div>" +
+          "<div class='trow'><input id='lFtr' placeholder='Нижний колонтитул'><button class='tbtn' onclick='Office.runTool(\"set_footer\",{text:document.getElementById(\"lFtr\").value})'>Задать</button></div>" +
+          "<div class='trow'>" +
+            "<button class='tbtn' onclick='Office.runTool(\"set_section\",{index:0,orientation:\"portrait\"})'>Книжная</button>" +
+            "<button class='tbtn' onclick='Office.runTool(\"set_section\",{index:0,orientation:\"landscape\"})'>Альбомная</button>" +
+            "<button class='tbtn' onclick='Office.runTool(\"set_page_numbers\",{template:\"Страница {page}\",align:\"right\",where:\"footer\"})'>Номера стр.</button>" +
+            "<button class='tbtn' onclick='Office.runTool(\"remove_blank_pages\",{})'>Убрать пустые</button>" +
+          "</div>" +
+        "</div></details>";
+      return;
+    }
+    if (this.kind === "book") {
+      title.textContent = "Инструменты · Таблицы (" + this.selectedCell + ")";
+      const sh = (this.data && this.data.grid && this.data.grid.sheet) || "";
+      box.innerHTML =
+        "<details class='tgroup' open><summary>Формулы для " + this.selectedCell + "</summary><div class='tbody'>" +
+          "<div class='trow'><input id='bRange' value='A1:A10' placeholder='Диапазон A1:A10'></div>" +
+          "<div class='trow'>" +
+            "<button class='tbtn gold' onclick='Office.putBookFormula(\"SUM\")'>СУММ</button>" +
+            "<button class='tbtn' onclick='Office.putBookFormula(\"AVERAGE\")'>СРЗНАЧ</button>" +
+            "<button class='tbtn' onclick='Office.putBookFormula(\"MIN\")'>МИН</button>" +
+            "<button class='tbtn' onclick='Office.putBookFormula(\"MAX\")'>МАКС</button>" +
+            "<button class='tbtn' onclick='Office.putBookFormula(\"COUNT\")'>СЧЁТ</button>" +
+          "</div>" +
+          "<div class='trow'><button class='tbtn' onclick='Office.runTool(\"audit_formulas\",{})'>Проверить формулы</button></div>" +
+        "</div></details>" +
+        "<details class='tgroup'><summary>Формат ячейки и объединение</summary><div class='tbody'>" +
+          "<div class='trow'>" +
+            "<button class='tbtn' onclick='Office.runTool(\"format_cell\",{addr:Office.selectedCell,bold:true})'>Жирный</button>" +
+            "<button class='tbtn' onclick='Office.runTool(\"format_cell\",{addr:Office.selectedCell,italic:true})'>Курсив</button>" +
+            "<button class='tbtn' onclick='Office.runTool(\"format_cell\",{addr:Office.selectedCell,number_format:\"0.00\"})'>0.00</button>" +
+            "<button class='tbtn' onclick='Office.runTool(\"format_cell\",{addr:Office.selectedCell,number_format:\"0%\"})'>%</button>" +
+            "<button class='tbtn' onclick='Office.runTool(\"format_cell\",{addr:Office.selectedCell,number_format:\"#,##0 ₽\"})'>₽</button>" +
+          "</div>" +
+          "<div class='trow'><input id='bFill' type='color' value='#FFF3C4' style='max-width:44px;padding:2px'>" +
+          "<button class='tbtn' onclick='Office.runTool(\"format_cell\",{addr:Office.selectedCell,fill:document.getElementById(\"bFill\").value})'>Заливка</button>" +
+          "<input id='bMerge' value='A1:B1' placeholder='A1:B1'><button class='tbtn' onclick='Office.runTool(\"merge_range\",{range:document.getElementById(\"bMerge\").value})'>Объединить</button></div>" +
+        "</div></details>" +
+        "<details class='tgroup'><summary>Строки, столбцы и листы</summary><div class='tbody'>" +
+          "<div class='trow'>" +
+            "<button class='tbtn' onclick='Office.runTool(\"insert_rows\",{at:Office.cellRow(),count:1})'>+ Строка</button>" +
+            "<button class='tbtn' onclick='Office.runTool(\"delete_rows\",{at:Office.cellRow(),count:1})'>− Строка</button>" +
+            "<button class='tbtn' onclick='Office.runTool(\"insert_cols\",{at:Office.cellCol(),count:1})'>+ Столбец</button>" +
+            "<button class='tbtn' onclick='Office.runTool(\"delete_cols\",{at:Office.cellCol(),count:1})'>− Столбец</button>" +
+          "</div>" +
+          "<div class='trow'><input id='bRen' value='" + Office.attr(sh) + "' placeholder='Имя листа'><button class='tbtn' onclick='Office.runTool(\"rename_sheet\",{old:" + JSON.stringify(sh) + ",new:document.getElementById(\"bRen\").value})'>Переименовать</button></div>" +
+          "<div class='trow'><button class='tbtn' onclick='Office.runTool(\"freeze_panes\",{addr:Office.selectedCell})'>Закрепить до " + this.selectedCell + "</button></div>" +
+        "</div></details>" +
+        "<details class='tgroup'><summary>Данные, сортировка и диаграммы</summary><div class='tbody'>" +
+          "<div class='trow'><input id='bDataRef' value='A1:D10' placeholder='Диапазон A1:D10'><input id='bSortCol' value='A' style='max-width:54px'></div>" +
+          "<div class='trow'>" +
+            "<button class='tbtn' onclick='Office.runTool(\"sort_range\",{ref:document.getElementById(\"bDataRef\").value,key:document.getElementById(\"bSortCol\").value,descending:false,header:true})'>Сорт А→Я</button>" +
+            "<button class='tbtn' onclick='Office.runTool(\"sort_range\",{ref:document.getElementById(\"bDataRef\").value,key:document.getElementById(\"bSortCol\").value,descending:true,header:true})'>Сорт Я→А</button>" +
+            "<button class='tbtn' onclick='Office.runTool(\"remove_duplicates\",{ref:document.getElementById(\"bDataRef\").value,header:true})'>Без дубликатов</button>" +
+            "<button class='tbtn' onclick='Office.runTool(\"fill_series\",{ref:document.getElementById(\"bDataRef\").value})'>Продолжить ряд</button>" +
+          "</div>" +
+          "<div class='trow'>" +
+            "<button class='tbtn gold' onclick='Office.runTool(\"add_chart\",{kind:\"bar\",data_ref:document.getElementById(\"bDataRef\").value,title:\"Диаграмма\"})'>Столбцы</button>" +
+            "<button class='tbtn' onclick='Office.runTool(\"add_chart\",{kind:\"line\",data_ref:document.getElementById(\"bDataRef\").value,title:\"График\"})'>Линии</button>" +
+            "<button class='tbtn' onclick='Office.runTool(\"add_chart\",{kind:\"pie\",data_ref:document.getElementById(\"bDataRef\").value,title:\"Доли\"})'>Круговая</button>" +
+            "<button class='tbtn' onclick='Office.runTool(\"auto_filter\",{ref:document.getElementById(\"bDataRef\").value})'>Автофильтр</button>" +
+          "</div>" +
+        "</div></details>";
+      return;
+    }
+    title.textContent = "Инструменты · Презентация (слайд " + (this.selectedSlide + 1) + ")";
+    box.innerHTML =
+      "<details class='tgroup' open><summary>Слайды и макет</summary><div class='tbody'>" +
+        "<div class='trow'>" +
+          "<button class='tbtn gold' onclick='Office.runTool(\"add_slide\",{layout:\"титульный\",title:\"Заголовок\",body:\"Подзаголовок\"})'>+ Титульный</button>" +
+          "<button class='tbtn' onclick='Office.runTool(\"add_slide\",{layout:\"заголовок и текст\",title:\"Новый слайд\",body:\"\"})'>+ С текстом</button>" +
+          "<button class='tbtn' onclick='Office.runTool(\"add_slide\",{layout:\"пустой\"})'>+ Пустой</button>" +
+        "</div>" +
+        "<div class='trow'>" +
+          "<button class='tbtn' onclick='Office.runTool(\"duplicate_slide\",{index:Office.selectedSlide})'>Дублировать</button>" +
+          "<button class='tbtn' onclick='Office.runTool(\"move_slide\",{index:Office.selectedSlide,to:Math.max(0,Office.selectedSlide-1)})'>↑ Выше</button>" +
+          "<button class='tbtn' onclick='Office.runTool(\"move_slide\",{index:Office.selectedSlide,to:Office.selectedSlide+1})'>↓ Ниже</button>" +
+        "</div>" +
+      "</div></details>" +
+      "<details class='tgroup'><summary>Тема и переходы</summary><div class='tbody'>" +
+        "<div class='trow'>" +
+          "<button class='tbtn gold' onclick='Office.runTool(\"set_theme\",{name:\"матрёшка\"})'>Матрёшка</button>" +
+          "<button class='tbtn' onclick='Office.runTool(\"set_theme\",{name:\"бумага\"})'>Бумага</button>" +
+          "<button class='tbtn' onclick='Office.runTool(\"set_theme\",{name:\"море\"})'>Море</button>" +
+          "<button class='tbtn' onclick='Office.runTool(\"set_theme\",{name:\"ночь\"})'>Ночь</button>" +
+        "</div>" +
+        "<div class='trow'>" +
+          "<button class='tbtn' onclick='Office.runTool(\"set_transition\",{index:Office.selectedSlide,kind:\"выцветание\"})'>Выцветание</button>" +
+          "<button class='tbtn' onclick='Office.runTool(\"set_transition\",{index:Office.selectedSlide,kind:\"сдвиг\"})'>Сдвиг</button>" +
+          "<button class='tbtn' onclick='Office.runTool(\"set_transition\",{index:Office.selectedSlide,kind:\"появление\"})'>Появление</button>" +
+          "<button class='tbtn' onclick='Office.runTool(\"set_transition\",{index:Office.selectedSlide,kind:\"нет\"})'>Без перехода</button>" +
+        "</div>" +
+      "</div></details>" +
+      "<details class='tgroup'><summary>Вставка и заметки</summary><div class='tbody'>" +
+        "<div class='trow'><input id='dShapeTxt' placeholder='Текст фигуры'><button class='tbtn' onclick='Office.runTool(\"add_slide_shape\",{index:Office.selectedSlide,shape:\"rounded\",text:document.getElementById(\"dShapeTxt\").value||\"Блок\"})'>+ Блок</button></div>" +
+        "<div class='trow'><input id='dTR' type='number' value='3' min='1' max='12'><input id='dTC' type='number' value='3' min='1' max='8'><button class='tbtn' onclick='Office.runTool(\"add_slide_table\",{index:Office.selectedSlide,rows:+document.getElementById(\"dTR\").value,cols:+document.getElementById(\"dTC\").value})'>+ Таблица</button></div>" +
+        "<div class='trow'><input id='dNotes' placeholder='Заметки докладчика'><button class='tbtn' onclick='Office.runTool(\"set_notes\",{index:Office.selectedSlide,text:document.getElementById(\"dNotes\").value})'>Сохранить</button></div>" +
+      "</div></details>";
+  },
+  applyLetterFont: function() {
+    this.runTool("set_font", {
+      index: this.currentParaIndex(),
+      name: document.getElementById("lfName").value,
+      size: parseInt(document.getElementById("lfSize").value, 10) || 12,
+      color: document.getElementById("lfColor").value
+    });
+  },
+  putBookFormula: function(fn) {
+    const rng = document.getElementById("bRange").value || "A1:A10";
+    this.runTool("set_formula", {addr: this.selectedCell, formula: "=" + fn + "(" + rng + ")"});
+  },
+  cellRow: function() {
+    const m = String(this.selectedCell || "A1").match(/(\d+)/);
+    return m ? parseInt(m[1], 10) : 1;
+  },
+  cellCol: function() {
+    const m = String(this.selectedCell || "A1").match(/^([A-Za-z]+)/);
+    return m ? m[1].toUpperCase() : "A";
+  },
   esc: function(s) {
-    return String(s).replace(/[&<>]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;"}[c]; });
+    return String(s).replace(/[&<>]/g, function(c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;"}[c]; });
   },
   attr: function(s) {
-    return String(s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]; });
+    return String(s).replace(/[&<>"']/g, function(c) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"}[c]; });
+  },
+  init: function() {
+    const page = document.getElementById("letterPage");
+    page.addEventListener("input", function() { Office.onLetterInput(); });
+    page.addEventListener("blur", function() { Office.flushLetter(); });
+    this.loadAutosave();
+    this.loadAiSites();
+    try {
+      const res = this.call("new_doc", {kind: "letter"});
+      if (res && res.ok) this.apply(res, "");
+    } catch (e) {}
   }
 };
 window.Office = Office;
-Office.loadAutosave();
-Office.loadAiSites();
+Office.init();
 </script>
 </body>
 </html>

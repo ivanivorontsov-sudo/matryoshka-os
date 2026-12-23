@@ -29,7 +29,7 @@ def _app():
 
 class TestWebChatCore(unittest.TestCase):
     def test_version_and_sites(self):
-        self.assertEqual(__version__, "1.3.4")
+        self.assertEqual(__version__, "1.3.5")
         ids = [s["id"] for s in webchat.SITES]
         self.assertIn("gemini", ids)
         self.assertEqual(ids[0], "gemini")
@@ -161,6 +161,29 @@ class TestWebChatCore(unittest.TestCase):
                     os.environ.pop("XDG_DATA_HOME", None)
                 else:
                     os.environ["XDG_DATA_HOME"] = old
+
+
+
+    def test_mobileapi_sync_letter_and_run_tool(self):
+        mobileapi.dispatch("new_doc", json.dumps({"kind": "letter"}))
+        sy = json.loads(mobileapi.dispatch("sync_letter", json.dumps({
+            "paragraphs": [
+                {"text": "Заголовок документа", "style": "Heading1"},
+                {"text": "Основной текст на листе", "style": "Normal"},
+            ]
+        })))
+        self.assertTrue(sy["ok"])
+        self.assertEqual([p["text"] for p in sy["data"]["paragraphs"]], ["Заголовок документа", "Основной текст на листе"])
+        rt = json.loads(mobileapi.dispatch("run_tool", json.dumps({"tool": "set_alignment", "args": {"index": 0, "align": "center"}})))
+        self.assertTrue(rt["ok"])
+
+        mobileapi.dispatch("new_doc", json.dumps({"kind": "book"}))
+        bf = json.loads(mobileapi.dispatch("run_tool", json.dumps({"tool": "set_formula", "args": {"addr": "B1", "formula": "=1+2"}})))
+        self.assertTrue(bf["ok"])
+
+        mobileapi.dispatch("new_doc", json.dumps({"kind": "deck"}))
+        dt = json.loads(mobileapi.dispatch("run_tool", json.dumps({"tool": "set_theme", "args": {"name": "матрёшка"}})))
+        self.assertTrue(dt["ok"])
 
 
 if __name__ == "__main__":

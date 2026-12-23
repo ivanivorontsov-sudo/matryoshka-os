@@ -28,7 +28,7 @@ _KINDS = {
     "deck": "deck", "slides": "deck", "презентация": "deck", "презентации": "deck",
 }
 _MUTABLE = {
-    "set_paragraph", "insert_paragraph", "delete_paragraph", "set_table_cell",
+    "set_paragraph", "insert_paragraph", "delete_paragraph", "sync_letter", "run_tool", "set_table_cell",
     "set_cell", "add_sheet", "set_slide", "add_slide", "delete_slide", "find_replace",
 }
 
@@ -381,6 +381,51 @@ def redo(_args):
     return _view("повторено")
 
 
+def sync_letter(args):
+    doc = _need()
+    if _KIND != "letter":
+        raise ValueError("открыт не текстовый документ")
+    items = args.get("paragraphs")
+    if not isinstance(items, list):
+        raw = str(args.get("text") or "")
+        items = [{"text": line, "style": ""} for line in raw.split("\n")]
+    if not items:
+        items = [{"text": "", "style": ""}]
+    existing = doc.paragraphs()
+    while len(existing) > len(items):
+        doc.delete_paragraph(len(existing) - 1)
+        existing = doc.paragraphs()
+    for i, item in enumerate(items):
+        if isinstance(item, dict):
+            text = str(item.get("text") or "")
+            style = str(item.get("style") or "")
+        else:
+            text = str(item or "")
+            style = ""
+        if i < len(existing):
+            if wedit.para_text(existing[i]) != text:
+                doc.set_paragraph_text(i, text)
+            if style and _style(existing[i]) != style:
+                doc.set_style(i, style)
+        else:
+            doc.insert_paragraph(i, text, style=style or None)
+            existing = doc.paragraphs()
+    return {"message": ""}
+
+
+def run_tool(args):
+    from . import tools
+    doc = _need()
+    name = str(args.get("tool") or "").strip()
+    if not name:
+        raise ValueError("не указан инструмент")
+    targs = args.get("args")
+    if not isinstance(targs, dict):
+        targs = {}
+    res = tools.apply(doc, name, targs)
+    return {"message": str(res) if res is not None else ""}
+
+
 def set_paragraph(args):
     doc = _need()
     doc.set_paragraph_text(int(args.get("index", 0)), args.get("text", ""))
@@ -508,6 +553,8 @@ _HANDLERS = {
     "undo": undo,
     "redo": redo,
     "set_paragraph": set_paragraph,
+    "sync_letter": sync_letter,
+    "run_tool": run_tool,
     "insert_paragraph": insert_paragraph,
     "delete_paragraph": delete_paragraph,
     "set_table_cell": set_table_cell,
