@@ -37,7 +37,7 @@ APP_MAP = {
     "com.spotify.music": ("Spotify", "com.spotify.Client"),
     "ru.yandex.music": ("Яндекс Музыка", None),
     "com.zhiliaoapp.musically": ("TikTok", None),
-    "com.instagram.android": ("Instagram", None),
+    "com.instagram.android": ("Instagram (Meta Platforms Inc. признана экстремистской, её деятельность в России запрещена)", None),
     "org.videolan.vlc": ("VLC", "org.videolan.VLC"),
     "com.google.android.apps.docs": ("Google Диск", None),
     "ru.yandex.disk": ("Яндекс Диск", None),
