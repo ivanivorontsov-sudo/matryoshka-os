@@ -137,6 +137,9 @@ class AppsTab(QWidget):
         self.table.setHorizontalHeaderLabels(["Приложение", "Пакет", "Для Linux", "Примечание"])
         self.table.horizontalHeader().setStretchLastSection(True)
         lay.addWidget(self.table)
+        legal = QLabel("* Instagram принадлежит компании Meta Platforms Inc., которая признана экстремистской организацией и запрещена на территории РФ.")
+        legal.setWordWrap(True)
+        lay.addWidget(legal)
 
     def serial(self):
         devs = [s for s, st in core.adb_devices() if st == "device"]
