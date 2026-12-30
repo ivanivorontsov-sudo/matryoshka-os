@@ -35,6 +35,9 @@ cp "$HERE"/matryoshka_office/fonts/*.ttf "$SRC/fonts/"
 cp "$HERE"/matryoshka_office/fonts/licenses/*.txt "$SRC/fonts/licenses/"
 cp "$HERE"/matryoshka_office/fonts/*.ttf "$APP/app/src/main/assets/www/fonts/"
 cp "$HERE"/matryoshka_office/fonts/licenses/*.txt "$APP/app/src/main/assets/www/fonts/licenses/"
+mkdir -p "$APP/app/src/main/assets/www/licenses"
+cp "$HERE/THIRD-PARTY.md" "$APP/app/src/main/assets/www/licenses/THIRD-PARTY.md"
+cp "$HERE/windows/LICENSE" "$APP/app/src/main/assets/www/licenses/LICENSE"
 VENV_PIP=${OFFICE_PACK_VENV:-/workspace/office-pack-venv}/bin/pip
 if [ ! -x "$VENV_PIP" ]; then
   VENV_PIP="python3 -m pip"

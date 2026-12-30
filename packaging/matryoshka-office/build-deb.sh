@@ -20,6 +20,7 @@ install -m644 "$HERE"/matryoshka_office/fonts/*.ttf "$R/usr/lib/matryoshka-offic
 install -m644 "$HERE"/matryoshka_office/fonts/licenses/*.txt "$R/usr/lib/matryoshka-office/matryoshka_office/fonts/licenses/"
 install -m644 "$HERE"/matryoshka_office/fonts/licenses/*.txt "$R/usr/share/doc/matryoshka-office/fonts-licenses/"
 install -m644 "$HERE/THIRD-PARTY.md" "$R/usr/share/doc/matryoshka-office/THIRD-PARTY.md"
+install -m644 "$HERE/windows/LICENSE" "$R/usr/share/doc/matryoshka-office/LICENSE"
 install -m644 "$HERE"/share/*.svg "$R/usr/share/icons/hicolor/scalable/apps/"
 python3 -m pip install --target "$R/usr/lib/matryoshka-office/vendor" --upgrade --no-deps \
   'formulas==1.3.4' 'schedula==1.6.15' 'numpy-financial==1.0.0' \

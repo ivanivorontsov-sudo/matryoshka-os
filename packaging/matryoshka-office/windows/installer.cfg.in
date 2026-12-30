@@ -19,6 +19,7 @@ extra_wheel_sources=wheels
 pypi_wheels=
 WHEELS
 files=../share
+    ../THIRD-PARTY.md
 
 [Build]
 directory=build

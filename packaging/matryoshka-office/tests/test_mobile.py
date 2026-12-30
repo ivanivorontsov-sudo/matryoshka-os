@@ -16,8 +16,12 @@ def call(method, **args):
 
 class MobileEditor(unittest.TestCase):
     def test_python_side_does_not_load_qt(self):
-        call("new_doc", kind="letter")
-        self.assertNotIn("PyQt6", sys.modules)
+        import subprocess
+        env = dict(os.environ)
+        env["PYTHONPATH"] = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        code = "import sys, json; from matryoshka_office import mobileapi; mobileapi.dispatch('new_doc', json.dumps({'kind':'letter'})); mobileapi.dispatch('new_doc', json.dumps({'kind':'deck'})); assert 'PyQt6' not in sys.modules"
+        proc = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
 
     def test_letter_opens_and_keeps_paragraphs(self):
         res = call("new_doc", kind="letter")

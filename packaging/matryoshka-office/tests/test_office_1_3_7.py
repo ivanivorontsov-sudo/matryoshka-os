@@ -265,3 +265,108 @@ class RichDisplayAndViewModeTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class TestShapesAndCharts(unittest.TestCase):
+    def test_preset_geometries_and_svg_conversion(self):
+        from matryoshka_office import slidegeom
+        presets = [
+            "rect", "roundRect", "ellipse", "triangle", "rtTriangle", "diamond",
+            "parallelogram", "trapezoid", "pentagon", "hexagon", "heptagon", "octagon",
+            "star4", "star5", "star6", "star8", "star12", "chevron", "homePlate",
+            "rightArrow", "leftArrow", "upArrow", "downArrow", "leftRightArrow",
+            "upDownArrow", "notchedRightArrow", "wedgeRectCallout", "wedgeRoundRectCallout",
+            "wedgeEllipseCallout", "cloudCallout", "cloud", "heart", "lightningBolt",
+            "sun", "moon", "donut", "mathPlus", "mathMinus", "can", "cube",
+            "foldedCorner", "flowChartDecision", "flowChartDocument", "bentConnector3",
+        ]
+        for prst in presets:
+            cmds = slidegeom.preset_path(prst, 200.0, 120.0)
+            self.assertIsNotNone(cmds, f"Missing preset: {prst}")
+            self.assertTrue(len(cmds) >= 2, f"Too few commands for {prst}")
+            d = slidegeom.commands_to_svg_d(cmds)
+            self.assertTrue(d.startswith("M"), f"Invalid SVG path for {prst}: {d[:40]}")
+
+    def test_custom_geometry_parsing(self):
+        from lxml import etree
+        from matryoshka_office import slidegeom
+        A = "http://schemas.openxmlformats.org/drawingml/2006/main"
+        xml = f'''
+        <a:custGeom xmlns:a="{A}">
+          <a:pathLst>
+            <a:path w="100" h="100">
+              <a:moveTo><a:pt x="0" y="0"/></a:moveTo>
+              <a:lnTo><a:pt x="100" y="0"/></a:lnTo>
+              <a:quadBezTo><a:pt x="100" y="100"/><a:pt x="0" y="100"/></a:quadBezTo>
+              <a:close/>
+            </a:path>
+          </a:pathLst>
+        </a:custGeom>
+        '''
+        el = etree.fromstring(xml)
+        cmds = slidegeom.custom_path(el, 200.0, 100.0, A)
+        self.assertIsNotNone(cmds)
+        self.assertEqual(list(cmds[0]), ["M", 0.0, 0.0])
+        self.assertEqual(list(cmds[1]), ["L", 200.0, 0.0])
+        self.assertEqual(cmds[2][0], "Q")
+        self.assertEqual(list(cmds[-1]), ["Z"])
+
+    def test_pptx_shapes_and_charts_extract_and_paint(self):
+        from pptx import Presentation
+        from pptx.util import Inches
+        from pptx.enum.shapes import MSO_SHAPE
+        from pptx.chart.data import CategoryChartData
+        from pptx.enum.chart import XL_CHART_TYPE
+        from matryoshka_office import slideview, slidepaint, mobileapi
+
+        prs = Presentation()
+        s1 = prs.slides.add_slide(prs.slide_layouts[6])
+        sh = s1.shapes.add_shape(MSO_SHAPE.STAR_5_POINT, Inches(1), Inches(1), Inches(2), Inches(2))
+        sh.text = "Звезда"
+        s2 = prs.slides.add_slide(prs.slide_layouts[6])
+        cd = CategoryChartData()
+        cd.categories = ["А", "Б", "В"]
+        cd.add_series("Серия 1", (10, 20, 30))
+        s2.shapes.add_chart(XL_CHART_TYPE.COLUMN_CLUSTERED, Inches(1), Inches(1), Inches(5), Inches(3), cd)
+        s3 = prs.slides.add_slide(prs.slide_layouts[6])
+        s3.shapes.add_chart(XL_CHART_TYPE.DOUGHNUT, Inches(1), Inches(1), Inches(4), Inches(3), cd)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            p = os.path.join(tmp, "sc.pptx")
+            prs.save(p)
+            from matryoshka_office.deck import Deck
+            with open(p, "rb") as fh:
+                deck = Deck.from_bytes(fh.read())
+            s0 = slideview.extract_slide(deck, 0, include_blobs=True)
+            s1_d = slideview.extract_slide(deck, 1, include_blobs=True)
+            s2_d = slideview.extract_slide(deck, 2, include_blobs=True)
+            star_item = s0["shapes"][0]
+            self.assertEqual(star_item["geom"], "star5")
+            self.assertTrue(star_item["path_cmds"])
+            self.assertTrue(star_item["svg_d"].startswith("M"))
+            col_item = s1_d["shapes"][0]
+            self.assertEqual(col_item["kind"], "chart")
+            self.assertEqual(col_item["chart"]["type"], "col")
+            self.assertEqual(col_item["chart"]["categories"], ["А", "Б", "В"])
+            self.assertEqual(col_item["chart"]["series"][0]["values"], [10.0, 20.0, 30.0])
+            doughnut_item = s2_d["shapes"][0]
+            self.assertEqual(doughnut_item["chart"]["type"], "doughnut")
+
+            mobile_res = json.loads(mobileapi.dispatch("open_file", json.dumps({"path": p})))
+            self.assertTrue(mobile_res["ok"])
+            self.assertEqual(mobile_res["data"]["slides"][1]["shapes"][0]["kind"], "chart")
+
+            from PyQt6.QtWidgets import QApplication
+            app = QApplication.instance() or QApplication([])
+            for idx in range(3):
+                img = slidepaint.thumbnail(deck, idx, width=640)
+                self.assertGreaterEqual(img.width(), 640)
+                self.assertGreater(img.height(), 200)
+
+    def test_license_and_third_party_files_present(self):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        self.assertTrue(os.path.isfile(os.path.join(root, "THIRD-PARTY.md")))
+        self.assertTrue(os.path.isfile(os.path.join(root, "windows", "LICENSE")))
+        with open(os.path.join(root, "THIRD-PARTY.md"), encoding="utf-8") as f:
+            txt = f.read()
+        self.assertIn("GPL-3.0", txt)
+        self.assertIn("Liberation", txt)

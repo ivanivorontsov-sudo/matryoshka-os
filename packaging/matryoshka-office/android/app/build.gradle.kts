@@ -11,8 +11,8 @@ android {
         applicationId = "su.matryoshka.office"
         minSdk = 24
         targetSdk = 35
-        versionCode = 136
-        versionName = "1.3.6"
+        versionCode = 137
+        versionName = "1.3.7"
         ndk {
             abiFilters += listOf("arm64-v8a", "x86_64")
         }
