@@ -974,18 +974,33 @@ class Engine:
         props = pp.props
         left = x + props["ind_left"]
         span = width - props["ind_left"] - props["ind_right"]
-        if props.get("shd"):
-            box = Box("rect", left, y0, span, y1 - y0, fill=props["shd"])
+        b = props.get("borders") or {}
+        has_shd = bool(props.get("shd"))
+        pad_t = max(3.0, b["top"]["space"] if b.get("top") else 0.0) if has_shd else 0.0
+        pad_b = max(3.0, b["bottom"]["space"] if b.get("bottom") else 0.0) if has_shd else 0.0
+        pad_l = max(4.0, b["left"]["space"] if b.get("left") else 0.0) if (has_shd or b.get("left")) else 0.0
+        pad_r = max(4.0, b["right"]["space"] if b.get("right") else 0.0) if (has_shd or b.get("right")) else 0.0
+        rx0 = left - pad_l
+        rx1 = left + span + pad_r
+        ry0 = y0 - pad_t
+        ry1 = y1 + pad_b
+        if has_shd:
+            box = Box("rect", rx0, ry0, max(1.0, rx1 - rx0), max(1.0, ry1 - ry0), fill=props["shd"])
             if insert_at is not None:
                 items.insert(insert_at, box)
             else:
                 items.append(box)
-        b = props.get("borders") or {}
         for side, yy in (("bottom", y1), ("top", y0)):
             bd = b.get(side)
             if bd:
                 off = bd["space"] if side == "bottom" else -bd["space"]
-                items.append(Box("hline", left, yy + off, span, 0, color=bd["color"], width=bd["width"], style=bd["style"]))
+                bx0 = rx0 if (has_shd or b.get("left")) else left
+                bspan = (rx1 - bx0) if (has_shd or b.get("left") or b.get("right")) else span
+                items.append(Box("hline", bx0, yy + off, max(1.0, bspan), 0, color=bd["color"], width=bd["width"], style=bd["style"]))
+        for side, xx in (("left", rx0), ("right", rx1)):
+            bd = b.get(side)
+            if bd:
+                items.append(Box("seg", xx, ry0, 0, max(1.0, ry1 - ry0), color=bd["color"], width=bd["width"], style=bd["style"]))
 
     def note_layout(self, nid, width, kind="footnote"):
         key = (kind, nid, round(width, 1))

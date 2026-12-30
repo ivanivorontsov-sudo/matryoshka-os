@@ -5,6 +5,7 @@
 которые код не трогал, остаются байт в байт.
 """
 
+import copy
 import io
 import re
 from datetime import datetime, timezone
@@ -160,11 +161,21 @@ class Letter:
     def set_paragraph_text(self, index, text, font=None):
         p = self._p(index)
         ppr = p.find(ooxml.w("pPr"))
+        first_rpr = None
+        if font is None:
+            for r in p.findall(ooxml.w("r")):
+                rpr = r.find(ooxml.w("rPr"))
+                if rpr is not None:
+                    first_rpr = copy.deepcopy(rpr)
+                    break
         for child in list(p):
             if child is not ppr:
                 p.remove(child)
         if text:
-            p.append(ooxml.make_run(text, font))
+            run = ooxml.make_run(text, font)
+            if first_rpr is not None and run.find(ooxml.w("rPr")) is None:
+                run.insert(0, first_rpr)
+            p.append(run)
         self.touch("word/document.xml")
         return "абзац %d обновлён" % index
 

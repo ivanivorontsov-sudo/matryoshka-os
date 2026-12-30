@@ -450,6 +450,12 @@ class Canvas(QWidget):
         self.apply_format(**{key: not current.get(key)})
 
     def keyPressEvent(self, event):
+        if getattr(self, "read_only", False):
+            if event.matches(QKeySequence.StandardKey.Copy):
+                from PyQt6.QtWidgets import QApplication
+                QApplication.clipboard().setText(self.selected_text())
+                return
+            return super().keyPressEvent(event)
         if self.caret is None:
             return super().keyPressEvent(event)
         key = event.key()
@@ -655,7 +661,18 @@ class PageView(QScrollArea):
                 self.canvas.anchor = None
                 self.reload_caret()
 
+    def set_read_only(self, on):
+        self.canvas.read_only = bool(on)
+        if on:
+            self.canvas.caret = None
+            self.canvas.anchor = None
+        else:
+            self.reload_caret()
+        self.canvas.update()
+
     def reload_caret(self):
+        if getattr(self.canvas, "read_only", False):
+            return
         for k, ln in self.canvas.all_lines():
             if ln.part == "word/document.xml" and ln.para is not None:
                 self.canvas.caret = (ln.para, ln.part, 0)

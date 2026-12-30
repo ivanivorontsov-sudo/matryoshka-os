@@ -254,14 +254,14 @@ def _merge_ppr(props, ppr):
     if num is not None:
         props["num"] = _num_of(num)
     shd = ppr.find(w("shd"))
-    if shd is not None and shd.get(w("fill")) not in (None, "auto"):
+    if shd is not None and shd.get(w("val")) != "nil" and shd.get(w("fill")) not in (None, "", "auto", "none", "clear"):
         props["shd"] = shd.get(w("fill"))
     bdr = ppr.find(w("pBdr"))
     if bdr is not None:
-        for side in ("top", "bottom", "left", "right"):
+        for side in ("top", "bottom", "left", "right", "start", "end"):
             el = bdr.find(w(side))
             if el is not None:
-                props["borders"][side] = border_of(el)
+                props["borders"][{"start": "left", "end": "right"}.get(side, side)] = border_of(el)
     ol = ppr.find(w("outlineLvl"))
     if ol is not None:
         props["outline"] = int(ol.get(w("val"), "9"))

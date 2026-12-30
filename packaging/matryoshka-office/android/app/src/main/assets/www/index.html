@@ -7,6 +7,7 @@
 <style>
 :root {
   --bg:#F4EFEA;
+  --viewbg:#EEF1F5;
   --bar:#4A1520;
   --bar2:#63202E;
   --gold:#FFC94A;
@@ -20,87 +21,117 @@
 @font-face { font-family:"Liberation Sans"; src:url("fonts/LiberationSans-Regular.ttf"); font-weight:400; font-style:normal; }
 @font-face { font-family:"Liberation Sans"; src:url("fonts/LiberationSans-Bold.ttf"); font-weight:700; font-style:normal; }
 @font-face { font-family:"Liberation Sans"; src:url("fonts/LiberationSans-Italic.ttf"); font-weight:400; font-style:italic; }
+@font-face { font-family:"Liberation Sans"; src:url("fonts/LiberationSans-BoldItalic.ttf"); font-weight:700; font-style:italic; }
 @font-face { font-family:"Liberation Serif"; src:url("fonts/LiberationSerif-Regular.ttf"); font-weight:400; font-style:normal; }
 @font-face { font-family:"Liberation Serif"; src:url("fonts/LiberationSerif-Bold.ttf"); font-weight:700; font-style:normal; }
 @font-face { font-family:"Liberation Serif"; src:url("fonts/LiberationSerif-Italic.ttf"); font-weight:400; font-style:italic; }
+@font-face { font-family:"Liberation Serif"; src:url("fonts/LiberationSerif-BoldItalic.ttf"); font-weight:700; font-style:italic; }
 @font-face { font-family:"Liberation Mono"; src:url("fonts/LiberationMono-Regular.ttf"); font-weight:400; font-style:normal; }
+@font-face { font-family:"Liberation Mono"; src:url("fonts/LiberationMono-Bold.ttf"); font-weight:700; font-style:normal; }
 @font-face { font-family:"Carlito"; src:url("fonts/Carlito-Regular.ttf"); font-weight:400; font-style:normal; }
 @font-face { font-family:"Carlito"; src:url("fonts/Carlito-Bold.ttf"); font-weight:700; font-style:normal; }
+@font-face { font-family:"Carlito"; src:url("fonts/Carlito-Italic.ttf"); font-weight:400; font-style:italic; }
+@font-face { font-family:"Carlito"; src:url("fonts/Carlito-BoldItalic.ttf"); font-weight:700; font-style:italic; }
 @font-face { font-family:"PT Sans"; src:url("fonts/PTSans-Regular.ttf"); font-weight:400; font-style:normal; }
 @font-face { font-family:"PT Sans"; src:url("fonts/PTSans-Bold.ttf"); font-weight:700; font-style:normal; }
+@font-face { font-family:"PT Sans"; src:url("fonts/PTSans-Italic.ttf"); font-weight:400; font-style:italic; }
 @font-face { font-family:"PT Serif"; src:url("fonts/PTSerif-Regular.ttf"); font-weight:400; font-style:normal; }
 @font-face { font-family:"PT Serif"; src:url("fonts/PTSerif-Bold.ttf"); font-weight:700; font-style:normal; }
+@font-face { font-family:"PT Serif"; src:url("fonts/PTSerif-Italic.ttf"); font-weight:400; font-style:italic; }
 @font-face { font-family:"DejaVu Sans"; src:url("fonts/DejaVuSans.ttf"); font-weight:400; font-style:normal; }
+@font-face { font-family:"DejaVu Sans"; src:url("fonts/DejaVuSans-Bold.ttf"); font-weight:700; font-style:normal; }
 @font-face { font-family:"DejaVu Serif"; src:url("fonts/DejaVuSerif.ttf"); font-weight:400; font-style:normal; }
 @font-face { font-family:"DejaVu Sans Mono"; src:url("fonts/DejaVuSansMono.ttf"); font-weight:400; font-style:normal; }
 html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); font-family:"Liberation Sans","PT Sans","DejaVu Sans",sans-serif; }
 body { display:flex; flex-direction:column; overflow:hidden; }
+body.view-mode { background:var(--viewbg); }
 header { background:var(--bar); color:#FFF8EE; flex-shrink:0; box-shadow:0 2px 8px rgba(42,15,20,0.22); z-index:20; }
-.topbar { display:flex; align-items:center; gap:6px; padding:6px 8px; }
+body.view-mode header { background:#FFFFFF; color:#1E242B; box-shadow:0 1px 4px rgba(15,23,42,0.08); }
+.topbar { display:flex; align-items:center; gap:6px; padding:7px 8px; }
 #title { flex:1; font-weight:700; color:var(--gold); font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding:0 4px; }
-.iconbtn { background:rgba(255,255,255,0.1); color:#FFF8EE; border:1px solid rgba(255,201,74,0.28); border-radius:9px; padding:6px 10px; font-size:14px; min-height:36px; min-width:36px; cursor:pointer; }
+body.view-mode #title { color:#1E242B; font-size:15px; }
+.iconbtn { background:rgba(255,255,255,0.1); color:#FFF8EE; border:1px solid rgba(255,201,74,0.28); border-radius:9px; padding:6px 10px; font-size:13px; min-height:36px; min-width:36px; cursor:pointer; white-space:nowrap; }
 .iconbtn:active { background:var(--red); }
 .iconbtn.gold { background:var(--gold); color:#2A0F14; border-color:var(--gold); font-weight:700; }
 .iconbtn.active { background:#FFF8EE; color:var(--bar); border-color:#FFF8EE; font-weight:700; }
-.statusline { font-size:11px; color:#F2D8B8; padding:0 12px 5px; min-height:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+body.view-mode .iconbtn { background:#F3F5F8; color:#1E242B; border-color:#DCE2EA; }
+body.view-mode .iconbtn.gold { background:var(--bar); color:#FFF8EE; border-color:var(--bar); }
+body.view-mode .edit-only { display:none !important; }
+body:not(.view-mode) .view-only { display:none !important; }
+.statusline { font-size:11px; color:#F2D8B8; padding:0 12px 5px; min-height:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+body.view-mode .statusline { display:none; }
 .drawer { display:none; background:#3A111A; color:#FFF8EE; border-top:1px solid rgba(255,201,74,0.2); padding:10px; max-height:62vh; overflow-y:auto; }
 .drawer.show { display:block; }
 .drawer-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; font-weight:700; color:var(--gold); font-size:14px; }
-.drawer-close { background:transparent; color:#FFF8EE; border:1px solid rgba(255,255,255,0.28); border-radius:8px; padding:3px 9px; font-size:13px; }
-.menu-grid { display:grid; grid-template-columns:1fr 1fr; gap:7px; }
-.mbtn { background:#531A26; color:#FFF8EE; border:1px solid rgba(255,201,74,0.28); border-radius:9px; padding:10px 8px; font-size:13px; text-align:left; min-height:40px; }
+.drawer-close { background:transparent; border:0; color:#FFF8EE; font-size:18px; padding:2px 8px; }
+.menu-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.mbtn { background:rgba(255,255,255,0.1); color:#FFF8EE; border:1px solid rgba(255,255,255,0.18); border-radius:10px; padding:10px 8px; font-size:13px; text-align:left; }
 .mbtn.gold { background:var(--gold); color:#2A0F14; border-color:var(--gold); font-weight:700; }
-.mbtn:active { background:var(--red); color:#fff; }
-details.tgroup { background:#4E1824; border:1px solid rgba(255,201,74,0.22); border-radius:10px; margin-bottom:8px; overflow:hidden; }
-details.tgroup summary { padding:10px 12px; font-weight:600; font-size:13px; color:#FFF3DF; list-style:none; display:flex; justify-content:space-between; align-items:center; cursor:pointer; }
-details.tgroup summary::after { content:"▾"; color:var(--gold); font-size:14px; }
-details.tgroup[open] summary::after { content:"▴"; }
-.tbody { padding:8px 10px 10px; background:#320E16; display:flex; flex-direction:column; gap:7px; }
+.tgroup { background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); border-radius:10px; margin-bottom:8px; overflow:hidden; }
+.tgroup summary { padding:9px 10px; font-weight:700; font-size:13px; color:var(--gold); list-style:none; cursor:pointer; }
+.tbody { padding:0 10px 10px; display:flex; flex-direction:column; gap:7px; }
 .trow { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
-.trow input, .trow select { flex:1; min-width:80px; background:#FFF8EE; color:var(--ink); border:0; border-radius:7px; padding:7px 8px; font-size:13px; }
-.tbtn { background:#5E202E; color:#FFF8EE; border:1px solid rgba(255,201,74,0.28); border-radius:7px; padding:7px 10px; font-size:13px; min-height:34px; }
+.trow input, .trow select { flex:1; min-width:80px; border-radius:8px; border:0; padding:7px 8px; font-size:13px; background:#FFF8EE; color:var(--ink); }
+.tbtn { background:rgba(255,255,255,0.14); color:#FFF8EE; border:1px solid rgba(255,255,255,0.2); border-radius:8px; padding:7px 10px; font-size:13px; }
 .tbtn.gold { background:var(--gold); color:#2A0F14; border-color:var(--gold); font-weight:700; }
-.tbtn:active { background:var(--red); }
-.quickbar { display:none; background:#FAF5EF; border-bottom:1px solid var(--line); padding:6px 10px; gap:6px; align-items:center; flex-shrink:0; }
+.quickbar { display:none; align-items:center; gap:5px; padding:6px 8px; background:#FAF5EF; border-bottom:1px solid var(--line); flex-shrink:0; overflow-x:auto; }
 .quickbar.show { display:flex; }
-.quickbar select { background:#fff; color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:5px 8px; font-size:13px; min-height:32px; }
-.qbtn { background:#fff; color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:5px 10px; font-size:13px; min-height:32px; font-weight:600; }
-.qbtn:active { background:#F2E3D5; }
-main { flex:1; overflow:auto; position:relative; }
-#letter, #book, #deck { display:none; min-height:100%; }
-#letter.show, #book.show, #deck.show { display:block; }
-.page-wrap { padding:12px 10px 32px; max-width:760px; margin:0 auto; }
-.paper { background:var(--paper); border-radius:12px; box-shadow:0 2px 14px rgba(42,15,20,0.09); border:1px solid #ECE2D8; padding:22px 18px 28px; min-height:70vh; }
-#letterPage { outline:none; font-size:16px; line-height:1.65; color:var(--ink); min-height:60vh; word-wrap:break-word; }
-#letterPage:empty::before { content:"Начните писать документ…"; color:#B39B9F; }
-#letterPage p { margin:0 0 10px; }
-#letterPage h1 { font-size:24px; line-height:1.3; margin:8px 0 12px; color:#2A0F14; }
-#letterPage h2 { font-size:19px; line-height:1.35; margin:8px 0 10px; color:#4A1520; }
-#letterPage h3 { font-size:16px; line-height:1.4; margin:6px 0 8px; color:#63202E; }
-#letterPage blockquote { margin:8px 0 12px; padding:8px 12px; border-left:3px solid var(--gold); background:#FBF6EE; color:#4E3439; border-radius:0 8px 8px 0; }
+.quickbar select { border:1px solid var(--line); border-radius:7px; padding:5px 7px; font-size:13px; background:#fff; color:var(--ink); }
+.qbtn { border:1px solid var(--line); background:#fff; color:var(--ink); border-radius:7px; padding:5px 10px; font-size:13px; min-height:32px; cursor:pointer; }
+main { flex:1; overflow:hidden; position:relative; }
+section { display:none; height:100%; overflow:auto; -webkit-overflow-scrolling:touch; }
+section.show { display:block; }
+.page-wrap { padding:14px 10px 36px; max-width:780px; margin:0 auto; }
+body.view-mode .page-wrap { padding:12px 10px 36px; }
+.paper { background:var(--paper); border-radius:12px; box-shadow:0 2px 14px rgba(15,23,42,0.09); padding:26px 20px 28px; min-height:76vh; border:1px solid rgba(15,23,42,0.06); }
+body.view-mode .paper { border-radius:14px; padding:28px 22px 32px; }
+#letterPage { outline:none; font-family:"Liberation Serif","PT Serif","DejaVu Serif",serif; font-size:14.5px; line-height:1.52; color:#232323; word-wrap:break-word; }
+#letterPage .doc-p { margin:0 0 8px; }
+#letterPage .doc-p img { max-width:100%; height:auto; display:block; margin:8px auto; border-radius:4px; }
+#letterPage .cm-badge { display:inline-block; background:#FCE8EA; color:#A62B2B; border:1px solid #E5B4B8; border-radius:9px; font-family:"Liberation Sans",sans-serif; font-size:10px; font-weight:700; padding:0 5px; margin-left:4px; vertical-align:super; }
+.doc-comments { margin-top:20px; border-top:1px solid #E5E7EB; padding-top:12px; display:flex; flex-direction:column; gap:8px; }
+.doc-comments-title { font-size:12px; font-weight:700; color:#6B7280; text-transform:uppercase; letter-spacing:0.04em; }
+.cm-card { background:#FDF6F6; border-left:3px solid #C0392B; border-radius:0 8px 8px 0; padding:8px 11px; font-size:13px; color:#2D1A1C; }
+.cm-meta { font-size:11px; font-weight:700; color:#9E2A2B; margin-bottom:2px; }
 .doc-tables { margin-top:16px; display:flex; flex-direction:column; gap:12px; }
-.doc-table { width:100%; border-collapse:collapse; font-size:14px; }
-.doc-table td { border:1px solid var(--line); padding:0; }
+.doc-table { width:100%; border-collapse:collapse; font-size:13.5px; }
+.doc-table td { border:1px solid var(--line); padding:6px 8px; }
+.doc-table td.has-inp { padding:0; }
 .doc-table input { width:100%; border:0; padding:7px; font:inherit; background:transparent; }
-.page-foot { margin-top:12px; font-size:12px; color:var(--muted); display:flex; justify-content:space-between; }
+.page-foot { margin-top:16px; padding-top:8px; border-top:1px solid #F0ECE8; font-size:11.5px; color:var(--muted); display:flex; justify-content:space-between; }
 .formula-bar { display:flex; gap:6px; padding:8px 10px; background:#FAF5EF; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; }
 .formula-bar .addr { background:var(--bar); color:var(--gold); font-weight:700; border-radius:7px; padding:7px 10px; font-size:13px; min-width:48px; text-align:center; }
 .formula-bar input { flex:1; border:1px solid var(--line); border-radius:7px; padding:7px 9px; font-size:14px; background:#fff; }
 .sheet-scroll { overflow:auto; padding:0 0 56px; }
 table.sheet { border-collapse:collapse; min-width:100%; background:#fff; }
 table.sheet th, table.sheet td { border:1px solid #DFD3C8; padding:0; }
-table.sheet th { background:#F5ECE2; color:#4A1520; font-size:11px; padding:5px 4px; position:sticky; top:0; font-weight:700; }
+table.sheet th { background:#F5ECE2; color:#4A1520; font-size:11px; padding:5px 6px; position:sticky; top:0; font-weight:700; }
 table.sheet td input { border:0; min-width:78px; width:100%; padding:7px 6px; font-size:14px; background:transparent; color:var(--ink); }
+table.sheet td.ro-cell { min-width:78px; padding:7px 8px; font-size:13.5px; color:var(--ink); white-space:nowrap; }
 table.sheet td.sel { outline:2px solid var(--bar); outline-offset:-2px; background:#FFF8EA; }
 .sheet-tabs { position:sticky; bottom:0; background:#FAF5EF; border-top:1px solid var(--line); padding:6px 8px; display:flex; gap:6px; overflow-x:auto; }
 .stab { background:#fff; color:var(--ink); border:1px solid var(--line); border-radius:8px; padding:6px 12px; font-size:13px; white-space:nowrap; }
 .stab.active { background:var(--bar); color:var(--gold); border-color:var(--bar); font-weight:700; }
-.deck-wrap { padding:12px 10px 36px; max-width:720px; margin:0 auto; display:flex; flex-direction:column; gap:14px; }
-.slide-card { background:#fff; border:2px solid #E8DCD2; border-radius:14px; box-shadow:0 3px 12px rgba(42,15,20,0.08); padding:14px; display:flex; flex-direction:column; gap:8px; }
-.slide-card.active { border-color:var(--bar); }
-.slide-head { display:flex; justify-content:space-between; align-items:center; font-size:12px; color:var(--muted); font-weight:600; }
-.slide-title { width:100%; border:0; border-bottom:1px solid #EFE4DA; padding:6px 2px; font-size:19px; font-weight:700; color:#2A0F14; background:transparent; outline:none; }
-.slide-body { width:100%; border:0; padding:6px 2px; font-size:15px; line-height:1.5; color:var(--ink); background:transparent; outline:none; resize:vertical; min-height:96px; font-family:inherit; }
+.deck-wrap { padding:12px 10px 36px; max-width:860px; margin:0 auto; display:flex; flex-direction:column; gap:12px; }
+body.view-mode .deck-wrap { padding:16px 10px 28px; min-height:100%; justify-content:center; }
+.slide-stage-wrap { width:100%; position:relative; }
+.slide-stage { width:100%; position:relative; overflow:hidden; border-radius:10px; box-shadow:0 6px 24px rgba(15,23,42,0.18); background:#FFFFFF; user-select:none; }
+.slide-shape { position:absolute; overflow:hidden; display:flex; flex-direction:column; }
+.slide-shape p { margin:0; line-height:1.18; word-wrap:break-word; }
+.slide-shape img { width:100%; height:100%; object-fit:fill; display:block; }
+.slide-table { width:100%; height:100%; border-collapse:collapse; table-layout:fixed; }
+.slide-table td { border:1px solid rgba(0,0,0,0.14); padding:2px 4px; overflow:hidden; text-overflow:ellipsis; vertical-align:middle; }
+.slide-nav { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:4px; }
+.snav-btn { background:#FFFFFF; color:#1E242B; border:1px solid #D5DCE4; border-radius:10px; padding:8px 16px; font-size:15px; font-weight:700; min-width:52px; cursor:pointer; }
+.snav-btn:disabled { opacity:0.35; }
+.snav-count { font-size:13px; font-weight:700; color:#4B5563; }
+.slide-strip { display:flex; gap:8px; overflow-x:auto; padding:4px 2px 6px; }
+.sthumb { flex:0 0 auto; border:2px solid #D5DCE4; border-radius:8px; background:#FFFFFF; padding:5px 10px; font-size:12px; font-weight:600; color:#374151; cursor:pointer; }
+.sthumb.active { border-color:var(--bar); background:var(--bar); color:var(--gold); }
+.slide-editor { background:#FFFFFF; border:1px solid #E5D9CE; border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:8px; box-shadow:0 2px 10px rgba(42,15,20,0.06); }
+.slide-head { display:flex; justify-content:space-between; align-items:center; font-size:12px; color:var(--muted); font-weight:700; }
+.slide-title { width:100%; border:1px solid #ECE1D8; border-radius:8px; padding:8px 10px; font-size:16px; font-weight:700; color:#2A0F14; background:#FCF9F6; outline:none; }
+.slide-body { width:100%; border:1px solid #ECE1D8; border-radius:8px; padding:8px 10px; font-size:14px; line-height:1.45; color:var(--ink); background:#FCF9F6; outline:none; resize:vertical; min-height:84px; font-family:inherit; }
 #aiBox select, #aiBox textarea, #findbar input { width:100%; border-radius:8px; border:0; padding:8px; margin:4px 0; font-size:14px; background:#FFF8EE; color:var(--ink); }
 #autosaveBox label { display:block; margin:6px 0; font-size:13px; }
 #autosaveBox input[type=number] { width:76px; padding:5px; border-radius:7px; border:0; }
@@ -111,24 +142,26 @@ table.sheet td.sel { outline:2px solid var(--bar); outline-offset:-2px; backgrou
   <div class="topbar">
     <button class="iconbtn" id="btnMenu" onclick="Office.toggleDrawer('menuBox')" title="Файл и режимы">☰</button>
     <div id="title">Письмо.docx</div>
-    <button class="iconbtn" onclick="Office.undo()" title="Отменить">↶</button>
-    <button class="iconbtn" onclick="Office.redo()" title="Повторить">↷</button>
-    <button class="iconbtn gold" id="btnAi" onclick="Office.toggleDrawer('aiBox')">ИИ</button>
-    <button class="iconbtn" id="btnTools" onclick="Office.toggleDrawer('toolsBox')">▾</button>
+    <button class="iconbtn edit-only" onclick="Office.setViewMode(true)" title="Режим просмотра">Просмотр</button>
+    <button class="iconbtn gold view-only" onclick="Office.setViewMode(false)" title="Перейти к правке">Редактировать</button>
+    <button class="iconbtn edit-only" onclick="Office.undo()" title="Отменить">↶</button>
+    <button class="iconbtn edit-only" onclick="Office.redo()" title="Повторить">↷</button>
+    <button class="iconbtn gold edit-only" id="btnAi" onclick="Office.toggleDrawer('aiBox')">ИИ</button>
+    <button class="iconbtn edit-only" id="btnTools" onclick="Office.toggleDrawer('toolsBox')">▾</button>
   </div>
   <div class="statusline" id="status"></div>
 
   <div class="drawer" id="menuBox">
     <div class="drawer-head"><span>Матрёшка Офис</span><button class="drawer-close" onclick="Office.closeDrawers()">✕</button></div>
     <div class="menu-grid">
-      <button class="mbtn gold" onclick="Office.create('letter')">Новое письмо</button>
+      <button class="mbtn gold" onclick="Office.setViewMode(!Office.viewMode);Office.closeDrawers()" id="btnMenuView">Режим просмотра</button>
+      <button class="mbtn" onclick="Office.open()">Открыть файл</button>
+      <button class="mbtn" onclick="Office.create('letter')">Новое письмо</button>
       <button class="mbtn" onclick="Office.create('book')">Новая таблица</button>
       <button class="mbtn" onclick="Office.create('deck')">Новая презентация</button>
-      <button class="mbtn" onclick="Office.open()">Открыть файл</button>
       <button class="mbtn" onclick="Office.save()">Сохранить как…</button>
       <button class="mbtn" onclick="Office.toggleDrawer('findbar')">Найти и заменить</button>
       <button class="mbtn" onclick="Office.openAutosave()">Автосохранение</button>
-      <button class="mbtn" onclick="Office.toggleDrawer('toolsBox')">Инструменты</button>
     </div>
   </div>
 
@@ -167,7 +200,7 @@ table.sheet td.sel { outline:2px solid var(--bar); outline-offset:-2px; backgrou
   </div>
 </header>
 
-<div class="quickbar show" id="letterQuick">
+<div class="quickbar show edit-only" id="letterQuick">
   <select id="paraStyle" onchange="Office.applyBlockStyle(this.value)">
     <option value="P">Обычный</option>
     <option value="H1">Заголовок 1</option>
@@ -187,6 +220,7 @@ table.sheet td.sel { outline:2px solid var(--bar); outline-offset:-2px; backgrou
       <div class="paper">
         <div id="letterPage" contenteditable="true" spellcheck="true"></div>
         <div id="letterTables" class="doc-tables"></div>
+        <div id="letterComments" class="doc-comments" style="display:none"></div>
         <div class="page-foot">
           <span id="letterStats">0 слов · 0 знаков</span>
           <span id="letterKind">Письмо</span>
@@ -196,7 +230,7 @@ table.sheet td.sel { outline:2px solid var(--bar); outline-offset:-2px; backgrou
   </section>
 
   <section id="book">
-    <div class="formula-bar">
+    <div class="formula-bar edit-only">
       <div class="addr" id="cellAddr">A1</div>
       <input id="cellFormula" placeholder="Значение или формула (=SUM(A1:A5))" onkeydown="if(event.key==='Enter')Office.commitFormula()">
       <button class="qbtn" onclick="Office.commitFormula()">✓</button>
@@ -214,12 +248,14 @@ table.sheet td.sel { outline:2px solid var(--bar); outline-offset:-2px; backgrou
 const Office = {
   data: null,
   kind: "letter",
+  viewMode: false,
   autosaveTimer: null,
   autosaveWait: null,
   letterWait: null,
   letterDirty: false,
   selectedCell: "A1",
   selectedSlide: 0,
+  touchStartX: null,
   autosave: {mode: "change", interval: 30},
   aiSites: [],
   aiCaptureJs: "",
@@ -236,6 +272,17 @@ const Office = {
   },
   say: function(text) {
     document.getElementById("status").textContent = text || "";
+  },
+  setViewMode: function(on) {
+    if (on) this.flushLetter();
+    this.viewMode = !!on;
+    document.body.classList.toggle("view-mode", this.viewMode);
+    this.closeDrawers();
+    const lp = document.getElementById("letterPage");
+    if (lp) lp.setAttribute("contenteditable", this.viewMode ? "false" : "true");
+    const bm = document.getElementById("btnMenuView");
+    if (bm) bm.textContent = this.viewMode ? "Перейти к правке" : "Режим просмотра";
+    if (this.data) this.render();
   },
   closeDrawers: function() {
     document.querySelectorAll(".drawer").forEach(function(el) { el.classList.remove("show"); });
@@ -268,6 +315,8 @@ const Office = {
   },
   create: function(kind) {
     this.closeDrawers();
+    this.viewMode = false;
+    document.body.classList.remove("view-mode");
     try {
       const res = this.call("new_doc", {kind: kind});
       this.apply(res, "создано");
@@ -301,7 +350,9 @@ const Office = {
   onOpened: function(json) {
     try {
       const res = typeof json === "string" ? JSON.parse(json) : json;
+      this.selectedSlide = 0;
       this.apply(res, "открыто");
+      this.setViewMode(true);
     } catch (e) {
       this.say(String((e && e.message) || e));
     }
@@ -461,39 +512,101 @@ const Office = {
     ["letter", "book", "deck"].forEach(function(k) {
       document.getElementById(k).classList.toggle("show", k === Office.data.kind);
     });
-    document.getElementById("letterQuick").classList.toggle("show", this.data.kind === "letter");
+    document.getElementById("letterQuick").classList.toggle("show", this.data.kind === "letter" && !this.viewMode);
     if (this.data.kind === "letter") this.renderLetter(this.data);
     if (this.data.kind === "book") this.renderBook(this.data);
     if (this.data.kind === "deck") this.renderDeck(this.data);
   },
 
-  tagForStyle: function(st) {
-    const s = String(st || "").toLowerCase();
-    if (s === "heading1" || s === "title") return "h1";
-    if (s === "heading2" || s === "subtitle") return "h2";
-    if (s === "heading3") return "h3";
-    if (s === "quote") return "blockquote";
-    return "p";
+  cssBorderStyle: function(st) {
+    if (st === "dashed" || st === "dashSmallGap" || st === "dotDash") return "dashed";
+    if (st === "dotted") return "dotted";
+    if (st === "double") return "double";
+    return "solid";
   },
-  styleForTag: function(tag) {
-    const t = String(tag || "").toUpperCase();
-    if (t === "H1") return "Heading1";
-    if (t === "H2") return "Heading2";
-    if (t === "H3") return "Heading3";
-    if (t === "BLOCKQUOTE") return "Quote";
-    return "Normal";
+  cssAlign: function(jc) {
+    if (jc === "both" || jc === "distribute" || jc === "justify") return "justify";
+    if (jc === "center") return "center";
+    if (jc === "right" || jc === "end") return "right";
+    return "left";
   },
   renderLetter: function(data) {
     const page = document.getElementById("letterPage");
+    page.setAttribute("contenteditable", this.viewMode ? "false" : "true");
     const paras = data.paragraphs || [];
     let html = "";
-    if (!paras.length || (paras.length === 1 && !paras[0].text)) {
-      html = "<p><br></p>";
+    if (!paras.length || (paras.length === 1 && !paras[0].text && !(paras[0].images || []).length)) {
+      html = "<p class='doc-p'><br></p>";
     } else {
       paras.forEach(function(p) {
-        const tag = Office.tagForStyle(p.style);
-        const body = p.text ? Office.esc(p.text) : "<br>";
-        html += "<" + tag + ">" + body + "</" + tag + ">";
+        const st = [];
+        st.push("text-align:" + Office.cssAlign(p.jc));
+        const ml = Math.min(48, Math.max(0, (p.ind_left || 0) * 0.72));
+        const mr = Math.min(36, Math.max(0, (p.ind_right || 0) * 0.72));
+        if (ml > 0.5) st.push("margin-left:" + ml.toFixed(1) + "px");
+        if (mr > 0.5) st.push("margin-right:" + mr.toFixed(1) + "px");
+        if (p.ind_first && Math.abs(p.ind_first) > 0.5) {
+          st.push("text-indent:" + Math.max(-24, Math.min(32, p.ind_first * 0.72)).toFixed(1) + "px");
+        }
+        const mt = Math.max(0, Math.min(28, (p.before || 0) * 1.05));
+        const mb = Math.max(4, Math.min(28, (p.after || 6) * 1.05));
+        st.push("margin-top:" + mt.toFixed(1) + "px");
+        st.push("margin-bottom:" + mb.toFixed(1) + "px");
+        if (p.line && p.line > 0.8 && p.line < 3.5) {
+          st.push("line-height:" + Math.max(1.25, p.line * 1.28).toFixed(2));
+        }
+        const b = p.borders || {};
+        const hasShd = !!p.shd;
+        if (hasShd) {
+          st.push("background:#" + Office.attr(p.shd));
+          st.push("padding:8px 12px");
+          st.push("border-radius:4px");
+        }
+        ["top", "bottom", "left", "right"].forEach(function(side) {
+          const bd = b[side];
+          if (!bd) return;
+          const bw = Math.max(1, Math.min(8, (bd.width || 0.75) * 1.35));
+          st.push("border-" + side + ":" + bw.toFixed(1) + "px " + Office.cssBorderStyle(bd.style) + " #" + Office.attr(bd.color || "000000"));
+          const sp = Math.max(hasShd ? 10 : 5, Math.min(18, (bd.space || 4) * 1.1));
+          if (side === "left") st.push("padding-left:" + sp.toFixed(1) + "px");
+          if (side === "right") st.push("padding-right:" + sp.toFixed(1) + "px");
+          if (side === "bottom") st.push("padding-bottom:" + sp.toFixed(1) + "px");
+          if (side === "top") st.push("padding-top:" + sp.toFixed(1) + "px");
+        });
+        let inner = "";
+        const runs = p.runs || [];
+        if (runs.length) {
+          runs.forEach(function(r) {
+            const rs = [];
+            if (r.family) rs.push("font-family:'" + Office.attr(r.family) + "','Liberation Serif',serif");
+            if (r.size) rs.push("font-size:" + Math.max(10, Math.min(34, r.size * 1.22)).toFixed(1) + "px");
+            if (r.bold) rs.push("font-weight:700");
+            if (r.italic) rs.push("font-style:italic");
+            const dec = [];
+            if (r.underline) dec.push("underline");
+            if (r.strike) dec.push("line-through");
+            if (dec.length) rs.push("text-decoration:" + dec.join(" "));
+            if (r.color) rs.push("color:#" + Office.attr(r.color));
+            const bg = r.highlight || r.shd;
+            if (bg) rs.push("background:#" + Office.attr(bg) + ";padding:0 2px;border-radius:2px");
+            if (r.caps) rs.push("text-transform:uppercase");
+            if (r.vert === "superscript") rs.push("vertical-align:super;font-size:0.75em");
+            if (r.vert === "subscript") rs.push("vertical-align:sub;font-size:0.75em");
+            const txt = Office.esc(r.text || "").replace(/\n/g, "<br>");
+            inner += "<span style=\"" + rs.join(";") + "\">" + txt + "</span>";
+          });
+        } else if (p.text) {
+          inner = Office.esc(p.text);
+        } else {
+          inner = "<br>";
+        }
+        (p.images || []).forEach(function(uri) {
+          inner += "<img src=\"" + Office.attr(uri) + "\" alt=\"\">";
+        });
+        (p.comment_ids || []).forEach(function(cid) {
+          inner += "<span class='cm-badge' contenteditable='false'>💬 " + Office.esc(cid) + "</span>";
+        });
+        html += "<div class='doc-p' data-orig-style='" + Office.attr(p.style || "") + "' style=\"" + st.join(";") + "\">" + inner + "</div>";
       });
     }
     page.innerHTML = html;
@@ -507,13 +620,31 @@ const Office = {
       (t.cells || []).forEach(function(row, r) {
         th += "<tr>";
         row.forEach(function(val, c) {
-          th += "<td><input value='" + Office.attr(val) + "' onchange='Office.saveDocCell(" + t.index + "," + r + "," + c + ",this.value)'></td>";
+          if (Office.viewMode) {
+            th += "<td>" + Office.esc(val) + "</td>";
+          } else {
+            th += "<td class='has-inp'><input value='" + Office.attr(val) + "' onchange='Office.saveDocCell(" + t.index + "," + r + "," + c + ",this.value)'></td>";
+          }
         });
         th += "</tr>";
       });
       th += "</table>";
     });
     tbox.innerHTML = th;
+
+    const cbox = document.getElementById("letterComments");
+    const comms = data.comments || [];
+    if (comms.length) {
+      let ch = "<div class='doc-comments-title'>Примечания (" + comms.length + ")</div>";
+      comms.forEach(function(cm) {
+        ch += "<div class='cm-card'><div class='cm-meta'>💬 " + Office.esc(cm.author || "Автор") + (cm.date ? " · " + Office.esc(cm.date) : "") + "</div><div>" + Office.esc(cm.text || "") + "</div></div>";
+      });
+      cbox.innerHTML = ch;
+      cbox.style.display = "flex";
+    } else {
+      cbox.innerHTML = "";
+      cbox.style.display = "none";
+    }
   },
   collectLetterParagraphs: function() {
     const page = document.getElementById("letterPage");
@@ -521,21 +652,38 @@ const Office = {
     const walk = function(node) {
       if (node.nodeType === 3) {
         const txt = node.textContent || "";
-        if (txt.trim()) out.push({text: txt, style: "Normal"});
+        if (txt.trim()) out.push({text: txt, style: "Normal", style_changed: false});
         return;
       }
       if (node.nodeType !== 1) return;
       const tag = node.tagName.toUpperCase();
+      if (node.classList && node.classList.contains("doc-p")) {
+        const clone = node.cloneNode(true);
+        clone.querySelectorAll(".cm-badge").forEach(function(b) { b.remove(); });
+        const txt = (clone.innerText || clone.textContent || "").replace(/\u00a0/g, " ").replace(/\r/g, "");
+        const orig = node.getAttribute("data-orig-style") || "";
+        out.push({text: txt.replace(/\n$/, ""), style: orig, style_changed: false});
+        return;
+      }
       if (tag === "P" || tag === "DIV" || tag === "H1" || tag === "H2" || tag === "H3" || tag === "BLOCKQUOTE" || tag === "LI") {
         const txt = (node.innerText || node.textContent || "").replace(/\u00a0/g, " ").replace(/\r/g, "");
-        out.push({text: txt.replace(/\n$/, ""), style: Office.styleForTag(tag)});
+        const st = Office.styleForTag(tag);
+        out.push({text: txt.replace(/\n$/, ""), style: st, style_changed: tag !== "DIV" && tag !== "P"});
         return;
       }
       for (let i = 0; i < node.childNodes.length; i++) walk(node.childNodes[i]);
     };
     for (let i = 0; i < page.childNodes.length; i++) walk(page.childNodes[i]);
-    if (!out.length) out.push({text: "", style: "Normal"});
+    if (!out.length) out.push({text: "", style: "Normal", style_changed: false});
     return out;
+  },
+  styleForTag: function(tag) {
+    const t = String(tag || "").toUpperCase();
+    if (t === "H1") return "Heading1";
+    if (t === "H2") return "Heading2";
+    if (t === "H3") return "Heading3";
+    if (t === "BLOCKQUOTE") return "Quote";
+    return "Normal";
   },
   currentParaIndex: function() {
     const page = document.getElementById("letterPage");
@@ -552,6 +700,7 @@ const Office = {
     return 0;
   },
   onLetterInput: function() {
+    if (this.viewMode) return;
     this.letterDirty = true;
     this.updateLetterStats();
     if (this.letterWait) clearTimeout(this.letterWait);
@@ -575,11 +724,13 @@ const Office = {
     document.getElementById("letterStats").textContent = words + " слов · " + text.length + " знаков";
   },
   applyBlockStyle: function(tag) {
-    document.getElementById("letterPage").focus();
-    document.execCommand("formatBlock", false, tag);
-    this.onLetterInput();
+    if (this.viewMode) return;
+    const idx = this.currentParaIndex();
+    const st = this.styleForTag(tag);
+    this.runTool("set_style", {index: idx, style: st});
   },
   fmtLetter: function(cmd) {
+    if (this.viewMode) return;
     document.getElementById("letterPage").focus();
     document.execCommand(cmd, false, null);
     this.letterDirty = true;
@@ -603,8 +754,12 @@ const Office = {
     grid.forEach(function(row, r) {
       html += "<tr><th>" + (r + 1) + "</th>";
       row.forEach(function(cell) {
-        const sel = cell.addr === Office.selectedCell ? " class='sel'" : "";
-        html += "<td" + sel + "><input data-addr='" + cell.addr + "' value='" + Office.attr(cell.display) + "' onfocus='Office.selectCell(this)' onchange='Office.saveCell(this)'></td>";
+        if (Office.viewMode) {
+          html += "<td class='ro-cell'>" + Office.esc(cell.display) + "</td>";
+        } else {
+          const sel = cell.addr === Office.selectedCell ? " class='sel'" : "";
+          html += "<td" + sel + "><input data-addr='" + cell.addr + "' value='" + Office.attr(cell.display) + "' onfocus='Office.selectCell(this)' onchange='Office.saveCell(this)'></td>";
+        }
       });
       html += "</tr>";
     });
@@ -616,7 +771,9 @@ const Office = {
       const cls = name === info.sheet ? "stab active" : "stab";
       tabs += "<button class='" + cls + "' onclick='Office.switchSheet(" + JSON.stringify(name) + ")'>" + Office.esc(name) + "</button>";
     });
-    tabs += "<button class='stab' onclick='Office.addSheet()'>+ Лист</button>";
+    if (!this.viewMode) {
+      tabs += "<button class='stab' onclick='Office.addSheet()'>+ Лист</button>";
+    }
     document.getElementById("bookTabs").innerHTML = tabs;
     document.getElementById("cellAddr").textContent = this.selectedCell;
   },
@@ -646,9 +803,9 @@ const Office = {
     }
   },
   switchSheet: function(name) {
-    const res = this.call("get_sheet", {sheet: name});
+    const res = this.call("book_grid", {sheet: name});
     if (!res.ok) { this.say(res.error); return; }
-    this.data.grid = res.data;
+    this.data = res.data;
     this.renderBook(this.data);
   },
   addSheet: function() {
@@ -656,28 +813,185 @@ const Office = {
     this.apply(this.call("add_sheet", {name: "Лист " + n}));
   },
 
+  buildSlideHtml: function(slide, stageWidth) {
+    const wPt = slide.width_pt || 960;
+    const hPt = slide.height_pt || 540;
+    const scale = stageWidth / wPt;
+    const stageH = stageWidth * (hPt / wPt);
+    const bg = slide.bg || {type: "solid", color: "FFFFFF"};
+    const theme = slide.theme || {accent1: "E8384F", accent2: "FFC94A"};
+    const bgStyles = ["height:" + stageH.toFixed(1) + "px"];
+    if (bg.type === "image" && bg.data_uri) {
+      bgStyles.push("background:url(" + bg.data_uri + ") center/cover no-repeat");
+    } else if (bg.type === "gradient" && bg.stops && bg.stops.length) {
+      const stops = bg.stops.map(function(s) { return "#" + s[1] + " " + s[0] + "%"; }).join(",");
+      bgStyles.push("background:linear-gradient(" + (bg.angle || 90) + "deg," + stops + ")");
+    } else {
+      bgStyles.push("background:#" + (bg.color || "FFFFFF"));
+    }
+    let out = "<div class='slide-stage' id='activeSlideStage' style=\"" + bgStyles.join(";") + "\">";
+    if (!bg.explicit) {
+      const bh = Math.max(2, 5 * (stageH / 540));
+      out += "<div style='position:absolute;left:0;right:0;bottom:0;height:" + bh.toFixed(1) + "px;background:#" + Office.attr(theme.accent1 || "E8384F") + "'></div>";
+    }
+    (slide.shapes || []).forEach(function(sh) {
+      const st = [
+        "left:" + sh.xp.toFixed(3) + "%",
+        "top:" + sh.yp.toFixed(3) + "%",
+        "width:" + sh.wp.toFixed(3) + "%",
+        "height:" + sh.hp.toFixed(3) + "%",
+      ];
+      if (sh.rotation && Math.abs(sh.rotation) > 0.01) {
+        st.push("transform:rotate(" + sh.rotation.toFixed(1) + "deg)");
+      }
+      if (sh.kind === "picture") {
+        out += "<div class='slide-shape' style=\"" + st.join(";") + "\">" + (sh.data_uri ? "<img src=\"" + Office.attr(sh.data_uri) + "\">" : "") + "</div>";
+        return;
+      }
+      if (sh.kind === "table" && sh.table) {
+        const tbl = sh.table;
+        const fpx = Math.max(8, 12 * scale);
+        let th = "<table class='slide-table' style='font-size:" + fpx.toFixed(1) + "px'>";
+        (tbl.rows || []).forEach(function(row, ri) {
+          const rh = tbl.row_ratios && tbl.row_ratios[ri] ? (tbl.row_ratios[ri] * 100).toFixed(2) + "%" : "auto";
+          th += "<tr style='height:" + rh + "'>";
+          row.forEach(function(cell, ci) {
+            const cw = tbl.col_ratios && tbl.col_ratios[ci] ? (tbl.col_ratios[ci] * 100).toFixed(2) + "%" : "auto";
+            th += "<td style='width:" + cw + ";background:#" + Office.attr(cell.fill || "FFFFFF") + ";color:#" + Office.attr(cell.color || "222222") + ";font-weight:" + (cell.bold ? "700" : "400") + ";text-align:" + Office.attr(cell.align || "left") + "'>" + Office.esc(cell.text || "") + "</td>";
+          });
+          th += "</tr>";
+        });
+        th += "</table>";
+        out += "<div class='slide-shape' style=\"" + st.join(";") + "\">" + th + "</div>";
+        return;
+      }
+      if (sh.kind === "chart") {
+        const ac1 = Office.attr(theme.accent1 || "E8384F");
+        const ac2 = Office.attr(theme.accent2 || "FFC94A");
+        let ch = "<div style='width:100%;height:100%;border:1px solid #" + ac1 + ";background:rgba(232,56,79,0.08);display:flex;align-items:flex-end;justify-content:space-around;padding:8%'>";
+        [45, 72, 58, 88, 64].forEach(function(v, i) {
+          ch += "<div style='width:12%;height:" + v + "%;background:#" + (i % 2 ? ac1 : ac2) + ";border-radius:3px 3px 0 0'></div>";
+        });
+        ch += "</div>";
+        out += "<div class='slide-shape' style=\"" + st.join(";") + "\">" + ch + "</div>";
+        return;
+      }
+      const geom = String(sh.geom || "rect").toLowerCase();
+      if (geom === "ellipse" || geom === "oval") {
+        st.push("border-radius:50%");
+      } else if (geom.indexOf("roundrect") >= 0) {
+        st.push("border-radius:" + Math.max(4, 10 * scale).toFixed(1) + "px");
+      }
+      if (sh.fill_grad && sh.fill_grad.length) {
+        const gs = sh.fill_grad.map(function(s) { return "#" + s[1] + " " + s[0] + "%"; }).join(",");
+        st.push("background:linear-gradient(180deg," + gs + ")");
+      } else if (sh.fill) {
+        st.push("background:#" + Office.attr(sh.fill));
+      }
+      if (sh.line) {
+        const lw = Math.max(1, (sh.line.width_pt || 1) * scale);
+        const lstyle = sh.line.dash === "dot" ? "dotted" : (sh.line.dash === "dash" ? "dashed" : "solid");
+        st.push("border:" + lw.toFixed(1) + "px " + lstyle + " #" + Office.attr(sh.line.color || "000000"));
+      }
+      let inner = "";
+      if (sh.text_frame) {
+        const tf = sh.text_frame;
+        const va = tf.v_align === "middle" ? "center" : (tf.v_align === "bottom" ? "flex-end" : "flex-start");
+        st.push("justify-content:" + va);
+        const pad = tf.pad || {l: 7.2, r: 7.2, t: 3.6, b: 3.6};
+        st.push("padding:" + (pad.t * scale).toFixed(1) + "px " + (pad.r * scale).toFixed(1) + "px " + (pad.b * scale).toFixed(1) + "px " + (pad.l * scale).toFixed(1) + "px");
+        (tf.paragraphs || []).forEach(function(para) {
+          const palign = Office.cssAlign(para.align);
+          const ind = (para.level || 0) * 16 * scale;
+          const runs = para.runs || [];
+          let rhtml = "";
+          if (para.bullet && runs.length) {
+            const bpx = Math.max(6, runs[0].size * scale);
+            rhtml += "<span style='color:#" + Office.attr(theme.accent1 || "E8384F") + ";font-size:" + bpx.toFixed(1) + "px'>• </span>";
+          }
+          runs.forEach(function(r) {
+            const fpx = Math.max(6, (r.size || 16) * scale);
+            const rs = [
+              "font-family:'" + Office.attr(r.font || "Liberation Sans") + "','Liberation Sans',sans-serif",
+              "font-size:" + fpx.toFixed(1) + "px",
+              "color:#" + Office.attr(r.color || "222222"),
+              "font-weight:" + (r.bold ? "700" : "400"),
+              "font-style:" + (r.italic ? "italic" : "normal"),
+            ];
+            if (r.underline) rs.push("text-decoration:underline");
+            rhtml += "<span style=\"" + rs.join(";") + "\">" + Office.esc(r.text || "").replace(/\n/g, "<br>") + "</span>";
+          });
+          inner += "<p style='text-align:" + palign + ";padding-left:" + ind.toFixed(1) + "px;margin-bottom:" + Math.max(1, 3 * scale).toFixed(1) + "px'>" + (rhtml || "&nbsp;") + "</p>";
+        });
+      }
+      out += "<div class='slide-shape' style=\"" + st.join(";") + "\">" + inner + "</div>";
+    });
+    out += "</div>";
+    return out;
+  },
   renderDeck: function(data) {
     const box = document.getElementById("deckWrap");
     const slides = data.slides || [];
-    if (this.selectedSlide >= slides.length) this.selectedSlide = Math.max(0, slides.length - 1);
-    let html = "";
-    slides.forEach(function(slide) {
-      const shapes = slide.shapes || [];
-      const title = (shapes[0] && shapes[0].text) || "";
-      const body = (shapes[1] && shapes[1].text) || shapes.slice(1).map(function(s) { return s.text || ""; }).join("\n");
-      const cls = slide.index === Office.selectedSlide ? "slide-card active" : "slide-card";
-      html += "<div class='" + cls + "' onclick='Office.pickSlide(" + slide.index + ")'>";
-      html += "<div class='slide-head'><span>Слайд " + (slide.index + 1) + "</span><button class='qbtn' onclick='event.stopPropagation();Office.delSlide(" + slide.index + ")'>Удалить</button></div>";
-      html += "<input class='slide-title' placeholder='Заголовок слайда' value='" + Office.attr(title) + "' onchange='Office.saveSlide(" + slide.index + ",this.value,null)'>";
-      html += "<textarea class='slide-body' placeholder='Текст слайда…' onchange='Office.saveSlide(" + slide.index + ",null,this.value)'>" + Office.esc(body) + "</textarea>";
-      html += "</div>";
+    if (!slides.length) {
+      box.innerHTML = "<div class='slide-editor'><div>Слайдов пока нет.</div><button class='mbtn gold' style='text-align:center' onclick='Office.apply(Office.call(\"add_slide\"))'>+ Добавить слайд</button></div>";
+      return;
+    }
+    if (this.selectedSlide >= slides.length) this.selectedSlide = slides.length - 1;
+    if (this.selectedSlide < 0) this.selectedSlide = 0;
+    const slide = slides[this.selectedSlide];
+    const stageWidth = Math.max(280, Math.min(840, (box.clientWidth || window.innerWidth || 390) - 20));
+    let html = "<div class='slide-stage-wrap' id='slideTouchArea'>" + this.buildSlideHtml(slide, stageWidth) + "</div>";
+    html += "<div class='slide-nav'>";
+    html += "<button class='snav-btn' onclick='Office.stepSlide(-1)'" + (this.selectedSlide <= 0 ? " disabled" : "") + ">‹</button>";
+    html += "<div class='snav-count'>Слайд " + (this.selectedSlide + 1) + " из " + slides.length + "</div>";
+    html += "<button class='snav-btn' onclick='Office.stepSlide(1)'" + (this.selectedSlide >= slides.length - 1 ? " disabled" : "") + ">›</button>";
+    html += "</div>";
+    html += "<div class='slide-strip'>";
+    slides.forEach(function(s, i) {
+      html += "<button class='sthumb" + (i === Office.selectedSlide ? " active" : "") + "' onclick='Office.pickSlide(" + i + ")'>" + (i + 1) + "</button>";
     });
-    html += "<button class='mbtn gold' style='text-align:center' onclick='Office.apply(Office.call(\"add_slide\"))'>+ Добавить слайд</button>";
+    if (!this.viewMode) {
+      html += "<button class='sthumb' onclick='Office.apply(Office.call(\"add_slide\"))'>+ Слайд</button>";
+    }
+    html += "</div>";
+
+    if (!this.viewMode) {
+      const textShapes = (slide.shapes || []).filter(function(s) { return s.text && s.text.trim(); });
+      const title = (textShapes[0] && textShapes[0].text) || "";
+      const body = textShapes.slice(1).map(function(s) { return s.text; }).join("\n");
+      html += "<div class='slide-editor'>";
+      html += "<div class='slide-head'><span>Правка слайда " + (this.selectedSlide + 1) + "</span><button class='qbtn' onclick='Office.delSlide(" + this.selectedSlide + ")'>Удалить</button></div>";
+      html += "<input class='slide-title' placeholder='Заголовок слайда' value='" + Office.attr(title) + "' onchange='Office.saveSlide(" + this.selectedSlide + ",this.value,null)'>";
+      html += "<textarea class='slide-body' placeholder='Текст слайда…' onchange='Office.saveSlide(" + this.selectedSlide + ",null,this.value)'>" + Office.esc(body) + "</textarea>";
+      html += "</div>";
+    }
     box.innerHTML = html;
+
+    const ta = document.getElementById("slideTouchArea");
+    if (ta) {
+      ta.addEventListener("touchstart", function(e) {
+        if (e.touches && e.touches.length === 1) Office.touchStartX = e.touches[0].clientX;
+      }, {passive: true});
+      ta.addEventListener("touchend", function(e) {
+        if (Office.touchStartX === null || !e.changedTouches || !e.changedTouches.length) return;
+        const dx = e.changedTouches[0].clientX - Office.touchStartX;
+        Office.touchStartX = null;
+        if (dx < -40) Office.stepSlide(1);
+        else if (dx > 40) Office.stepSlide(-1);
+      }, {passive: true});
+    }
+  },
+  stepSlide: function(delta) {
+    const slides = (this.data && this.data.slides) || [];
+    const next = Math.max(0, Math.min(slides.length - 1, this.selectedSlide + delta));
+    if (next !== this.selectedSlide) {
+      this.selectedSlide = next;
+      this.renderDeck(this.data);
+    }
   },
   pickSlide: function(index) {
     this.selectedSlide = index;
-    document.querySelectorAll(".slide-card").forEach(function(el, i) { el.classList.toggle("active", i === index); });
+    if (this.data) this.renderDeck(this.data);
   },
   saveSlide: function(index, title, body) {
     const args = {index: index};
@@ -717,108 +1031,76 @@ const Office = {
           "<div class='trow'><input id='ltRows' type='number' value='3' min='1' max='30'><input id='ltCols' type='number' value='3' min='1' max='12'>" +
           "<button class='tbtn gold' onclick='Office.runTool(\"insert_table\",{after:Office.currentParaIndex(),rows:+document.getElementById(\"ltRows\").value,cols:+document.getElementById(\"ltCols\").value})'>Таблица</button></div>" +
           "<div class='trow'><input id='lLinkText' placeholder='Текст ссылки'><input id='lLinkUrl' placeholder='https://...'>" +
-          "<button class='tbtn' onclick='Office.runTool(\"insert_hyperlink\",{paragraph:Office.currentParaIndex(),text:document.getElementById(\"lLinkText\").value||\"Ссылка\",url:document.getElementById(\"lLinkUrl\").value})'>Ссылка</button></div>" +
-          "<div class='trow'><input id='lFootText' placeholder='Текст сноски'><button class='tbtn' onclick='Office.runTool(\"insert_footnote\",{paragraph:Office.currentParaIndex(),text:document.getElementById(\"lFootText\").value})'>Сноска</button></div>" +
-          "<div class='trow'><button class='tbtn' onclick='Office.runTool(\"insert_page_break\",{index:Office.currentParaIndex()})'>Разрыв страницы</button>" +
-          "<button class='tbtn' onclick='Office.runTool(\"insert_toc\",{})'>Оглавление</button></div>" +
+          "<button class='tbtn' onclick='Office.runTool(\"insert_hyperlink\",{paragraph:Office.currentParaIndex(),text:document.getElementById(\"lLinkText\").value,url:document.getElementById(\"lLinkUrl\").value})'>Ссылка</button></div>" +
+          "<div class='trow'><button class='tbtn' onclick='Office.runTool(\"insert_page_break\",{after:Office.currentParaIndex()})'>Разрыв страницы</button>" +
+          "<button class='tbtn' onclick='Office.runTool(\"add_page_numbers\",{})'>Номера страниц</button></div>" +
         "</div></details>" +
-        "<details class='tgroup'><summary>Страница и колонтитулы</summary><div class='tbody'>" +
+        "<details class='tgroup'><summary>Примечания и колонтитулы</summary><div class='tbody'>" +
+          "<div class='trow'><input id='lNote' placeholder='Текст примечания'><button class='tbtn' onclick='Office.runTool(\"add_comment\",{paragraph:Office.currentParaIndex(),text:document.getElementById(\"lNote\").value,author:\"Автор\"})'>Примечание</button></div>" +
           "<div class='trow'><input id='lHdr' placeholder='Верхний колонтитул'><button class='tbtn' onclick='Office.runTool(\"set_header\",{text:document.getElementById(\"lHdr\").value})'>Задать</button></div>" +
           "<div class='trow'><input id='lFtr' placeholder='Нижний колонтитул'><button class='tbtn' onclick='Office.runTool(\"set_footer\",{text:document.getElementById(\"lFtr\").value})'>Задать</button></div>" +
-          "<div class='trow'>" +
-            "<button class='tbtn' onclick='Office.runTool(\"set_section\",{index:0,orientation:\"portrait\"})'>Книжная</button>" +
-            "<button class='tbtn' onclick='Office.runTool(\"set_section\",{index:0,orientation:\"landscape\"})'>Альбомная</button>" +
-            "<button class='tbtn' onclick='Office.runTool(\"set_page_numbers\",{template:\"Страница {page}\",align:\"right\",where:\"footer\"})'>Номера стр.</button>" +
-            "<button class='tbtn' onclick='Office.runTool(\"remove_blank_pages\",{})'>Убрать пустые</button>" +
-          "</div>" +
         "</div></details>";
       return;
     }
     if (this.kind === "book") {
-      title.textContent = "Инструменты · Таблицы (" + this.selectedCell + ")";
-      const sh = (this.data && this.data.grid && this.data.grid.sheet) || "";
+      title.textContent = "Инструменты · Таблицы";
       box.innerHTML =
-        "<details class='tgroup' open><summary>Формулы для " + this.selectedCell + "</summary><div class='tbody'>" +
-          "<div class='trow'><input id='bRange' value='A1:A10' placeholder='Диапазон A1:A10'></div>" +
+        "<details class='tgroup' open><summary>Формулы и пересчёт</summary><div class='tbody'>" +
+          "<div class='trow'><input id='bRange' value='A1:A10' placeholder='Диапазон'><button class='tbtn gold' onclick='Office.apply(Office.call(\"evaluate\"))'>Пересчитать</button></div>" +
           "<div class='trow'>" +
-            "<button class='tbtn gold' onclick='Office.putBookFormula(\"SUM\")'>СУММ</button>" +
+            "<button class='tbtn' onclick='Office.putBookFormula(\"SUM\")'>СУММ</button>" +
             "<button class='tbtn' onclick='Office.putBookFormula(\"AVERAGE\")'>СРЗНАЧ</button>" +
             "<button class='tbtn' onclick='Office.putBookFormula(\"MIN\")'>МИН</button>" +
             "<button class='tbtn' onclick='Office.putBookFormula(\"MAX\")'>МАКС</button>" +
             "<button class='tbtn' onclick='Office.putBookFormula(\"COUNT\")'>СЧЁТ</button>" +
           "</div>" +
-          "<div class='trow'><button class='tbtn' onclick='Office.runTool(\"audit_formulas\",{})'>Проверить формулы</button></div>" +
         "</div></details>" +
-        "<details class='tgroup'><summary>Формат ячейки и объединение</summary><div class='tbody'>" +
+        "<details class='tgroup'><summary>Оформление ячейки</summary><div class='tbody'>" +
           "<div class='trow'>" +
-            "<button class='tbtn' onclick='Office.runTool(\"format_cell\",{addr:Office.selectedCell,bold:true})'>Жирный</button>" +
-            "<button class='tbtn' onclick='Office.runTool(\"format_cell\",{addr:Office.selectedCell,italic:true})'>Курсив</button>" +
-            "<button class='tbtn' onclick='Office.runTool(\"format_cell\",{addr:Office.selectedCell,number_format:\"0.00\"})'>0.00</button>" +
-            "<button class='tbtn' onclick='Office.runTool(\"format_cell\",{addr:Office.selectedCell,number_format:\"0%\"})'>%</button>" +
-            "<button class='tbtn' onclick='Office.runTool(\"format_cell\",{addr:Office.selectedCell,number_format:\"#,##0 ₽\"})'>₽</button>" +
+            "<button class='tbtn' onclick='Office.runTool(\"style_range\",{range:Office.selectedCell,bold:true})'><b>Ж</b></button>" +
+            "<button class='tbtn' onclick='Office.runTool(\"style_range\",{range:Office.selectedCell,italic:true})'><i>К</i></button>" +
+            "<input id='bFill' type='color' value='#FFF3D6' style='max-width:44px;padding:2px'>" +
+            "<button class='tbtn' onclick='Office.runTool(\"style_range\",{range:Office.selectedCell,fill:document.getElementById(\"bFill\").value})'>Заливка</button>" +
           "</div>" +
-          "<div class='trow'><input id='bFill' type='color' value='#FFF3C4' style='max-width:44px;padding:2px'>" +
-          "<button class='tbtn' onclick='Office.runTool(\"format_cell\",{addr:Office.selectedCell,fill:document.getElementById(\"bFill\").value})'>Заливка</button>" +
-          "<input id='bMerge' value='A1:B1' placeholder='A1:B1'><button class='tbtn' onclick='Office.runTool(\"merge_range\",{range:document.getElementById(\"bMerge\").value})'>Объединить</button></div>" +
+          "<div class='trow'>" +
+            "<button class='tbtn' onclick='Office.runTool(\"set_number_format\",{range:Office.selectedCell,format:\"#,##0.00\"})'>Число</button>" +
+            "<button class='tbtn' onclick='Office.runTool(\"set_number_format\",{range:Office.selectedCell,format:\"0.0%\"})'>%</button>" +
+            "<button class='tbtn' onclick='Office.runTool(\"set_number_format\",{range:Office.selectedCell,format:\"#,##0 ₽\"})'>₽</button>" +
+          "</div>" +
         "</div></details>" +
-        "<details class='tgroup'><summary>Строки, столбцы и листы</summary><div class='tbody'>" +
+        "<details class='tgroup'><summary>Строки и столбцы</summary><div class='tbody'>" +
           "<div class='trow'>" +
             "<button class='tbtn' onclick='Office.runTool(\"insert_rows\",{at:Office.cellRow(),count:1})'>+ Строка</button>" +
             "<button class='tbtn' onclick='Office.runTool(\"delete_rows\",{at:Office.cellRow(),count:1})'>− Строка</button>" +
             "<button class='tbtn' onclick='Office.runTool(\"insert_cols\",{at:Office.cellCol(),count:1})'>+ Столбец</button>" +
             "<button class='tbtn' onclick='Office.runTool(\"delete_cols\",{at:Office.cellCol(),count:1})'>− Столбец</button>" +
           "</div>" +
-          "<div class='trow'><input id='bRen' value='" + Office.attr(sh) + "' placeholder='Имя листа'><button class='tbtn' onclick='Office.runTool(\"rename_sheet\",{old:" + JSON.stringify(sh) + ",new:document.getElementById(\"bRen\").value})'>Переименовать</button></div>" +
-          "<div class='trow'><button class='tbtn' onclick='Office.runTool(\"freeze_panes\",{addr:Office.selectedCell})'>Закрепить до " + this.selectedCell + "</button></div>" +
-        "</div></details>" +
-        "<details class='tgroup'><summary>Данные, сортировка и диаграммы</summary><div class='tbody'>" +
-          "<div class='trow'><input id='bDataRef' value='A1:D10' placeholder='Диапазон A1:D10'><input id='bSortCol' value='A' style='max-width:54px'></div>" +
-          "<div class='trow'>" +
-            "<button class='tbtn' onclick='Office.runTool(\"sort_range\",{ref:document.getElementById(\"bDataRef\").value,key:document.getElementById(\"bSortCol\").value,descending:false,header:true})'>Сорт А→Я</button>" +
-            "<button class='tbtn' onclick='Office.runTool(\"sort_range\",{ref:document.getElementById(\"bDataRef\").value,key:document.getElementById(\"bSortCol\").value,descending:true,header:true})'>Сорт Я→А</button>" +
-            "<button class='tbtn' onclick='Office.runTool(\"remove_duplicates\",{ref:document.getElementById(\"bDataRef\").value,header:true})'>Без дубликатов</button>" +
-            "<button class='tbtn' onclick='Office.runTool(\"fill_series\",{ref:document.getElementById(\"bDataRef\").value})'>Продолжить ряд</button>" +
-          "</div>" +
-          "<div class='trow'>" +
-            "<button class='tbtn gold' onclick='Office.runTool(\"add_chart\",{kind:\"bar\",data_ref:document.getElementById(\"bDataRef\").value,title:\"Диаграмма\"})'>Столбцы</button>" +
-            "<button class='tbtn' onclick='Office.runTool(\"add_chart\",{kind:\"line\",data_ref:document.getElementById(\"bDataRef\").value,title:\"График\"})'>Линии</button>" +
-            "<button class='tbtn' onclick='Office.runTool(\"add_chart\",{kind:\"pie\",data_ref:document.getElementById(\"bDataRef\").value,title:\"Доли\"})'>Круговая</button>" +
-            "<button class='tbtn' onclick='Office.runTool(\"auto_filter\",{ref:document.getElementById(\"bDataRef\").value})'>Автофильтр</button>" +
-          "</div>" +
+          "<div class='trow'><button class='tbtn' onclick='Office.runTool(\"sort_range\",{range:\"A1:F40\",column:Office.cellCol(),descending:false})'>Сортировка А→Я</button>" +
+          "<button class='tbtn' onclick='Office.runTool(\"sort_range\",{range:\"A1:F40\",column:Office.cellCol(),descending:true})'>Я→А</button></div>" +
         "</div></details>";
       return;
     }
-    title.textContent = "Инструменты · Презентация (слайд " + (this.selectedSlide + 1) + ")";
+    title.textContent = "Инструменты · Презентации";
     box.innerHTML =
-      "<details class='tgroup' open><summary>Слайды и макет</summary><div class='tbody'>" +
+      "<details class='tgroup' open><summary>Слайды</summary><div class='tbody'>" +
         "<div class='trow'>" +
-          "<button class='tbtn gold' onclick='Office.runTool(\"add_slide\",{layout:\"титульный\",title:\"Заголовок\",body:\"Подзаголовок\"})'>+ Титульный</button>" +
-          "<button class='tbtn' onclick='Office.runTool(\"add_slide\",{layout:\"заголовок и текст\",title:\"Новый слайд\",body:\"\"})'>+ С текстом</button>" +
-          "<button class='tbtn' onclick='Office.runTool(\"add_slide\",{layout:\"пустой\"})'>+ Пустой</button>" +
+          "<button class='tbtn gold' onclick='Office.apply(Office.call(\"add_slide\"))'>+ Слайд</button>" +
+          "<button class='tbtn' onclick='Office.runTool(\"duplicate_slide\",{index:Office.selectedSlide})'>Дублировать</button>" +
+          "<button class='tbtn' onclick='Office.delSlide(Office.selectedSlide)'>Удалить</button>" +
         "</div>" +
         "<div class='trow'>" +
-          "<button class='tbtn' onclick='Office.runTool(\"duplicate_slide\",{index:Office.selectedSlide})'>Дублировать</button>" +
-          "<button class='tbtn' onclick='Office.runTool(\"move_slide\",{index:Office.selectedSlide,to:Math.max(0,Office.selectedSlide-1)})'>↑ Выше</button>" +
-          "<button class='tbtn' onclick='Office.runTool(\"move_slide\",{index:Office.selectedSlide,to:Office.selectedSlide+1})'>↓ Ниже</button>" +
+          "<button class='tbtn' onclick='Office.runTool(\"move_slide\",{old:Office.selectedSlide,new:Math.max(0,Office.selectedSlide-1)})'>Выше</button>" +
+          "<button class='tbtn' onclick='Office.runTool(\"move_slide\",{old:Office.selectedSlide,new:Office.selectedSlide+1})'>Ниже</button>" +
         "</div>" +
       "</div></details>" +
-      "<details class='tgroup'><summary>Тема и переходы</summary><div class='tbody'>" +
+      "<details class='tgroup'><summary>Оформление и вставка</summary><div class='tbody'>" +
         "<div class='trow'>" +
-          "<button class='tbtn gold' onclick='Office.runTool(\"set_theme\",{name:\"матрёшка\"})'>Матрёшка</button>" +
-          "<button class='tbtn' onclick='Office.runTool(\"set_theme\",{name:\"бумага\"})'>Бумага</button>" +
+          "<button class='tbtn' onclick='Office.runTool(\"set_theme\",{name:\"матрёшка\"})'>Матрёшка</button>" +
           "<button class='tbtn' onclick='Office.runTool(\"set_theme\",{name:\"море\"})'>Море</button>" +
+          "<button class='tbtn' onclick='Office.runTool(\"set_theme\",{name:\"бумага\"})'>Бумага</button>" +
           "<button class='tbtn' onclick='Office.runTool(\"set_theme\",{name:\"ночь\"})'>Ночь</button>" +
         "</div>" +
-        "<div class='trow'>" +
-          "<button class='tbtn' onclick='Office.runTool(\"set_transition\",{index:Office.selectedSlide,kind:\"выцветание\"})'>Выцветание</button>" +
-          "<button class='tbtn' onclick='Office.runTool(\"set_transition\",{index:Office.selectedSlide,kind:\"сдвиг\"})'>Сдвиг</button>" +
-          "<button class='tbtn' onclick='Office.runTool(\"set_transition\",{index:Office.selectedSlide,kind:\"появление\"})'>Появление</button>" +
-          "<button class='tbtn' onclick='Office.runTool(\"set_transition\",{index:Office.selectedSlide,kind:\"нет\"})'>Без перехода</button>" +
-        "</div>" +
-      "</div></details>" +
-      "<details class='tgroup'><summary>Вставка и заметки</summary><div class='tbody'>" +
-        "<div class='trow'><input id='dShapeTxt' placeholder='Текст фигуры'><button class='tbtn' onclick='Office.runTool(\"add_slide_shape\",{index:Office.selectedSlide,shape:\"rounded\",text:document.getElementById(\"dShapeTxt\").value||\"Блок\"})'>+ Блок</button></div>" +
-        "<div class='trow'><input id='dTR' type='number' value='3' min='1' max='12'><input id='dTC' type='number' value='3' min='1' max='8'><button class='tbtn' onclick='Office.runTool(\"add_slide_table\",{index:Office.selectedSlide,rows:+document.getElementById(\"dTR\").value,cols:+document.getElementById(\"dTC\").value})'>+ Таблица</button></div>" +
+        "<div class='trow'><input id='dShape' placeholder='Текст фигуры'><button class='tbtn' onclick='Office.runTool(\"add_shape\",{index:Office.selectedSlide,text:document.getElementById(\"dShape\").value||\"Блок\"})'>Фигура</button></div>" +
         "<div class='trow'><input id='dNotes' placeholder='Заметки докладчика'><button class='tbtn' onclick='Office.runTool(\"set_notes\",{index:Office.selectedSlide,text:document.getElementById(\"dNotes\").value})'>Сохранить</button></div>" +
       "</div></details>";
   },
@@ -852,6 +1134,9 @@ const Office = {
     const page = document.getElementById("letterPage");
     page.addEventListener("input", function() { Office.onLetterInput(); });
     page.addEventListener("blur", function() { Office.flushLetter(); });
+    window.addEventListener("resize", function() {
+      if (Office.kind === "deck" && Office.data) Office.renderDeck(Office.data);
+    });
     this.loadAutosave();
     this.loadAiSites();
     try {

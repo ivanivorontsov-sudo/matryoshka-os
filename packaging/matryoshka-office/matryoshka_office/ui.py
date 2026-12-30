@@ -215,7 +215,9 @@ class BookView(Bound, QWidget):
         self.window = window
         self.loading = False
         layout = QVBoxLayout(self)
-        bar = QHBoxLayout()
+        self.formula_bar_widget = QWidget()
+        bar = QHBoxLayout(self.formula_bar_widget)
+        bar.setContentsMargins(0, 0, 0, 0)
         self.addr = QLabel("A1")
         self.addr.setMinimumWidth(56)
         self.addr.setStyleSheet("color: #FFC94A; font-weight: bold;")
@@ -237,7 +239,7 @@ class BookView(Bound, QWidget):
         self.data_button.setIcon(icons.icon("data", T.current()))
         self.data_button.setIconSize(QSize(32, 32))
         self.data_button._icon_key = "data"
-        layout.addLayout(bar)
+        layout.addWidget(self.formula_bar_widget)
         self.chart_host = QHBoxLayout()
         layout.addLayout(self.chart_host)
         self.tabs = QTabWidget()
@@ -246,6 +248,17 @@ class BookView(Bound, QWidget):
         self.reload()
         self.tabs.currentChanged.connect(self._tab)
         self.retint()
+
+    def set_read_only(self, on):
+        from PyQt6.QtWidgets import QAbstractItemView
+        self.formula_bar_widget.setVisible(not on)
+        triggers = QAbstractItemView.EditTrigger.NoEditTriggers if on else (
+            QAbstractItemView.EditTrigger.DoubleClicked
+            | QAbstractItemView.EditTrigger.EditKeyPressed
+            | QAbstractItemView.EditTrigger.AnyKeyPressed
+        )
+        for grid in self.grids.values():
+            grid.setEditTriggers(triggers)
 
     def retint(self):
         c = colors()
@@ -694,7 +707,85 @@ class SlideStage(QWidget):
         p.end()
 
     def mouseDoubleClickEvent(self, event):
-        self.deck_view.edit_text()
+        if not getattr(self.deck_view, "read_only", False):
+            self.deck_view.edit_text()
+
+
+class SlideshowWindow(QWidget):
+    def __init__(self, doc, index=0, parent=None):
+        super().__init__(parent, Qt.WindowType.Window)
+        self.doc = doc
+        self.index = max(0, min(index, max(0, len(doc.prs.slides) - 1)))
+        self.setWindowTitle("Слайд-шоу — Матрёшка Офис")
+        self.setStyleSheet("background:#111114;")
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.bar = QWidget(self)
+        self.bar.setStyleSheet("background:rgba(24,24,28,0.82);border-radius:10px;")
+        row = QHBoxLayout(self.bar)
+        row.setContentsMargins(10, 6, 10, 6)
+        row.setSpacing(8)
+        for text, slot in (("‹", self.prev_slide), ("›", self.next_slide), ("Выход (Esc)", self.close)):
+            btn = QPushButton(text)
+            btn.setStyleSheet("QPushButton{background:rgba(255,255,255,0.14);color:#FFF8EE;border:none;border-radius:6px;padding:5px 12px;font-weight:bold;}QPushButton:hover{background:#D63447;}")
+            btn.clicked.connect(slot)
+            if text == "›":
+                self.counter = QLabel("")
+                self.counter.setStyleSheet("color:#FFC94A;font-weight:bold;padding:0 6px;background:transparent;")
+                row.addWidget(self.counter)
+            row.addWidget(btn)
+        self._sync()
+
+    def _sync(self):
+        total = len(self.doc.prs.slides)
+        self.counter.setText("%d / %d" % (self.index + 1 if total else 0, total))
+        self.update()
+
+    def prev_slide(self):
+        if self.index > 0:
+            self.index -= 1
+            self._sync()
+
+    def next_slide(self):
+        if self.index < len(self.doc.prs.slides) - 1:
+            self.index += 1
+            self._sync()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.bar.adjustSize()
+        self.bar.move(max(12, self.width() - self.bar.width() - 20), max(12, self.height() - self.bar.height() - 20))
+
+    def paintEvent(self, event):
+        from PyQt6.QtGui import QPainter
+        from . import slidepaint
+        p = QPainter(self)
+        p.fillRect(self.rect(), QColor("#111114"))
+        if self.doc.prs.slides:
+            slidepaint.paint(p, self.doc, self.index, QRectF(self.rect()))
+        p.end()
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.RightButton:
+            self.prev_slide()
+        elif event.button() == Qt.MouseButton.LeftButton:
+            self.next_slide()
+
+    def keyPressEvent(self, event):
+        k = event.key()
+        if k in (Qt.Key.Key_Right, Qt.Key.Key_Space, Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_PageDown, Qt.Key.Key_Down):
+            self.next_slide()
+        elif k in (Qt.Key.Key_Left, Qt.Key.Key_PageUp, Qt.Key.Key_Up, Qt.Key.Key_Backspace):
+            self.prev_slide()
+        elif k == Qt.Key.Key_Home:
+            self.index = 0
+            self._sync()
+        elif k == Qt.Key.Key_End and self.doc.prs.slides:
+            self.index = len(self.doc.prs.slides) - 1
+            self._sync()
+        elif k == Qt.Key.Key_Escape:
+            self.close()
+        else:
+            super().keyPressEvent(event)
 
 
 class DeckView(Bound, QWidget):
@@ -702,10 +793,13 @@ class DeckView(Bound, QWidget):
         super().__init__()
         self.window = window
         self.index = 0
+        self.read_only = False
+        self._slideshow = None
         split = QSplitter()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(split)
+        layout.setSpacing(0)
+        layout.addWidget(split, 1)
         self.list = QListWidget()
         self.list.setIconSize(QSize(168, 95))
         self.list.setSpacing(4)
@@ -715,6 +809,7 @@ class DeckView(Bound, QWidget):
         self.list.customContextMenuRequested.connect(self._slide_menu)
         self.stage = SlideStage(self)
         side = QWidget()
+        self.side_panel = side
         side_box = QVBoxLayout(side)
         side_box.addWidget(QLabel("Заметки докладчика"))
         self.notes = QTextEdit()
@@ -725,8 +820,69 @@ class DeckView(Bound, QWidget):
         split.addWidget(self.stage)
         split.addWidget(side)
         split.setSizes([230, 900, 260])
+        self.nav_bar = QWidget()
+        self.nav_bar.setVisible(False)
+        nav = QHBoxLayout(self.nav_bar)
+        nav.setContentsMargins(16, 6, 16, 8)
+        nav.addStretch(1)
+        self.btn_prev = QPushButton("‹ Предыдущий")
+        self.btn_prev.clicked.connect(lambda: self.step_slide(-1))
+        self.nav_label = QLabel("")
+        self.nav_label.setStyleSheet("font-weight:bold;padding:0 12px;")
+        self.btn_next = QPushButton("Следующий ›")
+        self.btn_next.clicked.connect(lambda: self.step_slide(1))
+        self.btn_fs = QPushButton("Во весь экран (F5)")
+        self.btn_fs.clicked.connect(self.start_slideshow)
+        for w in (self.btn_prev, self.nav_label, self.btn_next, self.btn_fs):
+            nav.addWidget(w)
+        nav.addStretch(1)
+        layout.addWidget(self.nav_bar)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.loading = False
         self.reload()
+
+    def set_read_only(self, on):
+        self.read_only = bool(on)
+        self.list.setVisible(not on)
+        self.side_panel.setVisible(not on)
+        self.nav_bar.setVisible(on)
+        self._paint()
+
+    def step_slide(self, delta):
+        doc = target(self.session.doc)
+        total = len(doc.prs.slides)
+        if not total:
+            return
+        nxt = max(0, min(total - 1, self.index + delta))
+        if nxt != self.index:
+            self.index = nxt
+            if self.list.count() > nxt:
+                self.loading = True
+                self.list.setCurrentRow(nxt)
+                self.loading = False
+            self._paint()
+
+    def start_slideshow(self):
+        doc = target(self.session.doc)
+        if not doc.prs.slides:
+            return None
+        self._slideshow = SlideshowWindow(doc, self.index, self)
+        self._slideshow.showFullScreen()
+        return self._slideshow
+
+    def keyPressEvent(self, event):
+        if self.read_only:
+            k = event.key()
+            if k in (Qt.Key.Key_Right, Qt.Key.Key_PageDown, Qt.Key.Key_Space):
+                self.step_slide(1)
+                return
+            if k in (Qt.Key.Key_Left, Qt.Key.Key_PageUp):
+                self.step_slide(-1)
+                return
+            if k == Qt.Key.Key_F5:
+                self.start_slideshow()
+                return
+        super().keyPressEvent(event)
 
     def reload(self):
         from PyQt6.QtGui import QIcon
@@ -852,9 +1008,15 @@ class DeckView(Bound, QWidget):
     def _paint(self):
         doc = target(self.session.doc)
         self.stage.update()
+        total = len(doc.prs.slides)
+        label = "Слайд %d из %d" % (self.index + 1 if total else 0, total)
+        if hasattr(self, "nav_label"):
+            self.nav_label.setText(label)
+            self.btn_prev.setEnabled(self.index > 0)
+            self.btn_next.setEnabled(self.index < total - 1)
         counters = getattr(self.window, "set_counters", None)
         if counters is not None:
-            counters(self, "Слайд %d из %d" % (self.index + 1 if doc.prs.slides else 0, len(doc.prs.slides)))
+            counters(self, label)
         if not doc.prs.slides:
             return
         self.loading = True
@@ -951,9 +1113,32 @@ class MainWindow(QMainWindow):
         self.quick = QuickBar(self)
         self.ribbon_stack = QStackedWidget()
         work = QWidget()
+        self.view_mode = False
+        self.view_bar = QWidget()
+        self.view_bar.setObjectName("ViewModeBar")
+        self.view_bar.setStyleSheet("#ViewModeBar{background:#FFFFFF;border-bottom:1px solid #DCE2EA;}")
+        vb = QHBoxLayout(self.view_bar)
+        vb.setContentsMargins(14, 6, 14, 6)
+        vb.setSpacing(10)
+        badge = QLabel("Режим просмотра")
+        badge.setStyleSheet("background:#4A1520;color:#FFC94A;font-weight:bold;padding:4px 10px;border-radius:6px;")
+        self.view_title = QLabel("")
+        self.view_title.setStyleSheet("color:#1E242B;font-weight:bold;font-size:13px;")
+        self.view_fs_btn = QPushButton("Слайд-шоу (F5)")
+        self.view_fs_btn.setStyleSheet("QPushButton{background:#F3F5F8;color:#1E242B;border:1px solid #CFD6E0;border-radius:6px;padding:5px 12px;font-weight:bold;}")
+        self.view_fs_btn.clicked.connect(self._start_slideshow)
+        self.view_edit_btn = QPushButton("Редактировать")
+        self.view_edit_btn.setStyleSheet("QPushButton{background:#4A1520;color:#FFF8EE;border:none;border-radius:6px;padding:5px 14px;font-weight:bold;}")
+        self.view_edit_btn.clicked.connect(lambda: self.set_view_mode(False))
+        vb.addWidget(badge)
+        vb.addWidget(self.view_title, 1)
+        vb.addWidget(self.view_fs_btn)
+        vb.addWidget(self.view_edit_btn)
+        self.view_bar.setVisible(False)
         box = QVBoxLayout(work)
         box.setContentsMargins(0, 0, 0, 0)
         box.setSpacing(0)
+        box.addWidget(self.view_bar)
         box.addWidget(self.ribbon_stack)
         box.addWidget(self._tabs, 1)
         self.workspace = work
@@ -998,6 +1183,11 @@ class MainWindow(QMainWindow):
         self._watch_timer.start(700)
         self._apply_autosave_settings(self._autosave_settings, persist=False)
         QTimer.singleShot(0, self._offer_recover)
+        from PyQt6.QtGui import QShortcut
+        QShortcut(QKeySequence("F9"), self, activated=self.toggle_view_mode)
+        QShortcut(QKeySequence("Ctrl+Shift+R"), self, activated=self.toggle_view_mode)
+        QShortcut(QKeySequence("F5"), self, activated=self._start_slideshow)
+        QShortcut(QKeySequence("Escape"), self, activated=self._exit_view_mode)
         if start:
             self.show_start()
 
@@ -1140,6 +1330,38 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage("Печать таблиц и презентаций — через «Экспорт PDF»", 6000)
         return self.pdf()
 
+    def set_view_mode(self, on):
+        on = bool(on)
+        if on and not self.view_mode:
+            self._dock_before_view = self.dock.isVisible()
+        self.view_mode = on
+        self.quick.setVisible(not on)
+        self.ribbon_stack.setVisible(not on)
+        self.view_bar.setVisible(on)
+        if on:
+            self.dock.hide()
+        elif getattr(self, "_dock_before_view", False):
+            self.dock.show()
+        self._sync_view_mode()
+
+    def toggle_view_mode(self):
+        self.set_view_mode(not self.view_mode)
+
+    def _exit_view_mode(self):
+        if self.view_mode:
+            self.set_view_mode(False)
+
+    def _start_slideshow(self):
+        if self.view is not None and hasattr(self.view, "start_slideshow"):
+            self.view.start_slideshow()
+
+    def _sync_view_mode(self):
+        if hasattr(self, "view_title"):
+            self.view_title.setText(self._tab_title(self.session, self.session.path) if self.session else "")
+            self.view_fs_btn.setVisible(bool(self.session and self.session.doc.kind == "deck"))
+        if self.view is not None and hasattr(self.view, "set_read_only"):
+            self.view.set_read_only(self.view_mode)
+
     def toggle_theme(self):
         self.set_theme("light" if T.name() == "dark" else "dark")
 
@@ -1209,6 +1431,7 @@ class MainWindow(QMainWindow):
         self._sync_title()
         if hasattr(self, "ribbon_stack"):
             self._tools()
+        self._sync_view_mode()
 
     def _close_tab(self, index):
         view = self._tabs.widget(index)

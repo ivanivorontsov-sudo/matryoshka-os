@@ -6,6 +6,8 @@ from .ribbon import Ribbon, menu
 
 def _common_view(r, w):
     page = r.add_tab("Экран")
+    gv = page.group("Режим")
+    gv.big("page", "Режим просмотра", w.toggle_view_mode, "Чистый просмотр документа без панелей правки (F9)")
     g = page.group("Оформление")
     g.big("dark", "Сменить тему", w.toggle_theme, "Светлая или тёмная тема, контраст WCAG AA")
     g.small("page", "Светлая", lambda: w.set_theme("light"))
@@ -238,6 +240,7 @@ def deck(w, view):
     home = r.add_tab("Слайды")
     g = home.group("Слайд")
     g.big("slide", "Новый слайд", w._slide, "Новый слайд с заголовком и текстом")
+    g.big("page", "Слайд-шоу", view.start_slideshow, "Показ презентации на весь экран (F5)")
     g.small("duplicate", "Дублировать", lambda: view.run(lambda: doc().duplicate_slide(view.index), view.index + 1))
     g.small("delete", "Удалить", lambda: view.run(lambda: doc().delete_slide(view.index), max(0, view.index - 1)))
     g.small("layout", "Изменить текст", view.edit_text, "Заголовок и текст слайда")

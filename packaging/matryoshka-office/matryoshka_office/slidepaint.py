@@ -1,164 +1,238 @@
-# Copyright (c) 2026 Иван Воронцов. SPDX-License-Identifier: GPL-3.0-only
-"""Отрисовка слайда по фигурам: фон темы, текст, таблицы, рисунки — для холста и миниатюр."""
+import html
+import math
 
-from PyQt6.QtCore import QRectF, Qt
-from PyQt6.QtGui import QColor, QFont, QFontMetricsF, QImage, QPainter, QPen, QPixmap
+from PyQt6.QtCore import QPointF, QRectF, Qt
+from PyQt6.QtGui import (
+    QColor, QFont, QImage, QLinearGradient, QPainter, QPainterPath,
+    QPen, QPixmap, QPolygonF, QTextDocument, QTextOption,
+)
 
-
-def _theme(deck):
-    from .deck import THEMES
-    t = deck.theme
-    if isinstance(t, dict):
-        return t
-    return THEMES.get(t or "", THEMES["матрёшка"])
+from . import slideview
 
 
-def _rgb(font, default):
-    try:
-        if font.color is not None and font.color.type is not None and font.color.rgb is not None:
-            return QColor("#" + str(font.color.rgb))
-    except Exception:
-        return default
-    return default
+def _paint_bg(painter, bg, r, theme):
+    kind = bg.get("type")
+    if kind == "image" and bg.get("blob"):
+        img = QImage.fromData(bg["blob"])
+        if not img.isNull():
+            painter.drawImage(r, img)
+            return
+    if kind == "gradient" and bg.get("stops"):
+        angle = math.radians(bg.get("angle", 90.0))
+        cx, cy = r.center().x(), r.center().y()
+        dx = math.cos(angle) * r.width() * 0.5
+        dy = math.sin(angle) * r.height() * 0.5
+        grad = QLinearGradient(QPointF(cx - dx, cy - dy), QPointF(cx + dx, cy + dy))
+        for pos, col in bg["stops"]:
+            grad.setColorAt(max(0.0, min(1.0, pos / 100.0)), QColor("#" + col))
+        painter.fillRect(r, grad)
+        return
+    painter.fillRect(r, QColor("#" + (bg.get("color") or theme.get("lt1", "FFFFFF"))))
 
 
-def _kind(shape):
-    try:
-        if shape.is_placeholder:
-            t = str(shape.placeholder_format.type)
-            if "TITLE" in t:
-                return "title"
-            return "body"
-    except Exception:
-        return "shape"
-    return "shape"
+def _shape_path(geom, r):
+    path = QPainterPath()
+    g = (geom or "rect").lower()
+    if g in ("ellipse", "oval"):
+        path.addEllipse(r)
+    elif "roundrect" in g:
+        rad = min(r.width(), r.height()) * 0.12
+        path.addRoundedRect(r, rad, rad)
+    elif g == "triangle":
+        poly = QPolygonF([
+            QPointF(r.center().x(), r.top()),
+            QPointF(r.right(), r.bottom()),
+            QPointF(r.left(), r.bottom()),
+        ])
+        path.addPolygon(poly)
+        path.closeSubpath()
+    elif g == "diamond":
+        poly = QPolygonF([
+            QPointF(r.center().x(), r.top()),
+            QPointF(r.right(), r.center().y()),
+            QPointF(r.center().x(), r.bottom()),
+            QPointF(r.left(), r.center().y()),
+        ])
+        path.addPolygon(poly)
+        path.closeSubpath()
+    else:
+        path.addRect(r)
+    return path
+
+
+def _paint_text(painter, tf, r, k, accent):
+    pad = tf.get("pad") or {"l": 7.2, "r": 7.2, "t": 3.6, "b": 3.6}
+    pl = pad["l"] * 12700.0 * k
+    pr = pad["r"] * 12700.0 * k
+    pt = pad["t"] * 12700.0 * k
+    pb = pad["b"] * 12700.0 * k
+    inner = QRectF(r.x() + pl, r.y() + pt, max(8.0, r.width() - pl - pr), max(8.0, r.height() - pt - pb))
+    doc = QTextDocument()
+    doc.setDocumentMargin(0.0)
+    opt = QTextOption()
+    opt.setWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
+    doc.setDefaultTextOption(opt)
+    parts = []
+    for para in tf.get("paragraphs") or []:
+        align = para.get("align") or "left"
+        lvl = para.get("level") or 0
+        indent_px = lvl * 18.0 * 12700.0 * k
+        runs = para.get("runs") or []
+        if not runs:
+            parts.append('<p style="margin:0 0 2px 0;text-align:%s;">&nbsp;</p>' % align)
+            continue
+        spans = []
+        if para.get("bullet"):
+            bsize = max(5.0, runs[0]["size"] * 12700.0 * k)
+            spans.append('<span style="color:#%s;font-size:%.2fpx;">• </span>' % (accent, bsize))
+        for run in runs:
+            px = max(4.0, run["size"] * 12700.0 * k)
+            style = [
+                "font-family:'%s','Liberation Sans',sans-serif" % html.escape(run.get("font") or "Liberation Sans"),
+                "font-size:%.2fpx" % px,
+                "color:#%s" % (run.get("color") or "222222"),
+                "font-weight:%s" % ("700" if run.get("bold") else "400"),
+                "font-style:%s" % ("italic" if run.get("italic") else "normal"),
+            ]
+            if run.get("underline"):
+                style.append("text-decoration:underline")
+            txt = html.escape(run.get("text") or "").replace("\n", "<br/>")
+            spans.append('<span style="%s">%s</span>' % (";".join(style), txt))
+        pstyle = "margin:0 0 4px %.2fpx;text-align:%s;line-height:118%%;" % (indent_px, align)
+        parts.append('<p style="%s">%s</p>' % (pstyle, "".join(spans)))
+    doc.setHtml("".join(parts))
+    doc.setTextWidth(inner.width())
+    doc_h = doc.size().height()
+    dy = 0.0
+    va = tf.get("v_align") or "top"
+    if va == "middle":
+        dy = max(0.0, (inner.height() - doc_h) * 0.5)
+    elif va == "bottom":
+        dy = max(0.0, inner.height() - doc_h)
+    painter.save()
+    painter.setClipRect(r)
+    painter.translate(inner.x(), inner.y() + dy)
+    doc.drawContents(painter)
+    painter.restore()
+
+
+def _paint_table(painter, table, r, k):
+    col_ratios = table.get("col_ratios") or []
+    row_ratios = table.get("row_ratios") or []
+    rows = table.get("rows") or []
+    if not rows or not col_ratios:
+        return
+    cols = [r.width() * c for c in col_ratios]
+    rh = [r.height() * h for h in row_ratios]
+    font_px = max(6, min(22, int(min(rh) * 0.24))) if rh else 11
+    y = r.y()
+    for ri, row in enumerate(rows):
+        h = rh[ri] if ri < len(rh) else (r.height() / len(rows))
+        x = r.x()
+        for ci, cell in enumerate(row):
+            if ci >= len(cols):
+                break
+            w = cols[ci]
+            cr = QRectF(x, y, w, h)
+            painter.fillRect(cr, QColor("#" + (cell.get("fill") or "FFFFFF")))
+            painter.setPen(QPen(QColor("#D8CFC8"), 0.8))
+            painter.drawRect(cr)
+            font = QFont("Liberation Sans")
+            font.setPixelSize(font_px)
+            font.setBold(bool(cell.get("bold")))
+            painter.setFont(font)
+            painter.setPen(QColor("#" + (cell.get("color") or "222222")))
+            al = cell.get("align") or "left"
+            af = Qt.AlignmentFlag.AlignCenter if al == "center" else (Qt.AlignmentFlag.AlignRight if al == "right" else Qt.AlignmentFlag.AlignLeft)
+            painter.drawText(cr.adjusted(6, 2, -6, -2), int(Qt.AlignmentFlag.AlignVCenter | af | Qt.TextFlag.TextWordWrap), cell.get("text") or "")
+            x += w
+        y += h
 
 
 def paint(painter, deck, index, rect):
     prs = deck.prs
-    sw, sh = float(prs.slide_width or 12192000), float(prs.slide_height or 6858000)
+    sw = float(prs.slide_width or 12192000)
+    sh = float(prs.slide_height or 6858000)
     k = min(rect.width() / sw, rect.height() / sh)
-    ox = rect.x() + (rect.width() - sw * k) / 2
-    oy = rect.y() + (rect.height() - sh * k) / 2
-    th = _theme(deck)
-    dark = QColor("#" + th["dk1"])
-    light = QColor("#" + th["lt1"])
-    accent = QColor("#" + th["accent1"])
-    accent2 = QColor("#" + th.get("accent2", th["accent1"]))
+    ox = rect.x() + (rect.width() - sw * k) / 2.0
+    oy = rect.y() + (rect.height() - sh * k) / 2.0
+    slide_rect = QRectF(ox, oy, sw * k, sh * k)
     painter.save()
-    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-    painter.setRenderHint(QPainter.RenderHint.TextAntialiasing)
-    painter.fillRect(QRectF(ox, oy, sw * k, sh * k), light)
-    painter.fillRect(QRectF(ox, oy + sh * k - 6 * (sh * k / 540), sw * k, 6 * (sh * k / 540)), accent)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    painter.setRenderHint(QPainter.RenderHint.TextAntialiasing, True)
+    painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
     if not prs.slides or index >= len(prs.slides):
+        painter.fillRect(slide_rect, QColor("#FFF8EE"))
         painter.restore()
         return
-    slide = deck._slide(index)
-    for shape in slide.shapes:
-        try:
-            x, y, w, h = shape.left, shape.top, shape.width, shape.height
-        except Exception:
-            continue
-        if None in (x, y, w, h):
-            continue
-        r = QRectF(ox + x * k, oy + y * k, w * k, h * k)
-        try:
-            _shape(painter, shape, r, k, dark, light, accent, accent2)
-        except Exception:
-            painter.setPen(QPen(QColor("#B0A0A0"), 1, Qt.PenStyle.DashLine))
-            painter.drawRect(r)
+    data = slideview.extract_slide(deck, index, include_blobs=True, include_data_uri=False)
+    theme = data["theme"]
+    bg = data["bg"]
+    painter.setClipRect(slide_rect)
+    _paint_bg(painter, bg, slide_rect, theme)
+    accent = theme.get("accent1", "E8384F")
+    accent2 = theme.get("accent2", "FFC94A")
+    if not bg.get("explicit"):
+        bar_h = max(2.0, 5.0 * (sh * k / 540.0))
+        painter.fillRect(QRectF(ox, oy + sh * k - bar_h, sw * k, bar_h), QColor("#" + accent))
+    for item in data["shapes"]:
+        r = QRectF(ox + item["x"] * k, oy + item["y"] * k, item["w"] * k, item["h"] * k)
+        rot = item.get("rotation") or 0.0
+        painter.save()
+        if abs(rot) > 0.01:
+            c = r.center()
+            painter.translate(c)
+            painter.rotate(rot)
+            painter.translate(-c)
+        kind = item.get("kind")
+        if kind == "picture":
+            blob = item.get("blob")
+            if blob:
+                img = QImage.fromData(blob)
+                if not img.isNull():
+                    painter.drawImage(r, img)
+        elif kind == "table":
+            _paint_table(painter, item["table"], r, k)
+        elif kind == "chart":
+            ac = QColor("#" + accent)
+            ac2 = QColor("#" + accent2)
+            painter.setPen(QPen(ac, 1.0))
+            painter.setBrush(QColor(ac.red(), ac.green(), ac.blue(), 26))
+            painter.drawRoundedRect(r, 4, 4)
+            for i in range(5):
+                bh = r.height() * (0.28 + 0.13 * ((i * 7) % 5))
+                painter.fillRect(QRectF(r.x() + r.width() * (0.1 + i * 0.16), r.bottom() - bh - 6, r.width() * 0.1, bh), ac if i % 2 else ac2)
+        else:
+            geom = (item.get("geom") or "rect").lower()
+            if "line" in geom or "connector" in geom:
+                ln = item.get("line")
+                if ln:
+                    pen = QPen(QColor("#" + ln["color"]), max(1.0, ln["width_pt"] * 12700.0 * k))
+                    painter.setPen(pen)
+                    painter.drawLine(r.topLeft(), r.bottomRight())
+            else:
+                path = _shape_path(geom, r)
+                if item.get("fill_grad"):
+                    grad = QLinearGradient(r.topLeft(), r.bottomLeft())
+                    for pos, col in item["fill_grad"]:
+                        grad.setColorAt(max(0.0, min(1.0, pos / 100.0)), QColor("#" + col))
+                    painter.fillPath(path, grad)
+                elif item.get("fill"):
+                    painter.fillPath(path, QColor("#" + item["fill"]))
+                ln = item.get("line")
+                if ln:
+                    pen = QPen(QColor("#" + ln["color"]), max(0.8, ln["width_pt"] * 12700.0 * k))
+                    if ln.get("dash") in ("dash", "sysDash", "lgDash"):
+                        pen.setStyle(Qt.PenStyle.DashLine)
+                    elif ln.get("dash") in ("dot", "sysDot"):
+                        pen.setStyle(Qt.PenStyle.DotLine)
+                    painter.setPen(pen)
+                    painter.setBrush(Qt.BrushStyle.NoBrush)
+                    painter.drawPath(path)
+            if item.get("text_frame"):
+                _paint_text(painter, item["text_frame"], r, k, accent)
+        painter.restore()
     painter.restore()
-
-
-def _shape(painter, shape, r, k, dark, light, accent, accent2):
-    if getattr(shape, "shape_type", None) is not None and "PICTURE" in str(shape.shape_type):
-        img = QImage.fromData(shape.image.blob)
-        if not img.isNull():
-            painter.drawImage(r, img)
-        return
-    if getattr(shape, "has_table", False) and shape.has_table:
-        _table(painter, shape.table, r, k, dark, light, accent)
-        return
-    if getattr(shape, "has_chart", False) and shape.has_chart:
-        painter.setPen(QPen(accent, 1))
-        painter.setBrush(QColor(accent.red(), accent.green(), accent.blue(), 30))
-        painter.drawRect(r)
-        bars = 5
-        for i in range(bars):
-            bh = r.height() * (0.3 + 0.12 * ((i * 7) % 5))
-            painter.fillRect(QRectF(r.x() + r.width() * (0.1 + i * 0.16), r.bottom() - bh - 4, r.width() * 0.1, bh), accent if i % 2 else accent2)
-        return
-    kind = _kind(shape)
-    if kind == "shape":
-        try:
-            if shape.fill.type is not None and "SOLID" in str(shape.fill.type):
-                painter.setPen(Qt.PenStyle.NoPen)
-                painter.setBrush(QColor("#" + str(shape.fill.fore_color.rgb)))
-                painter.drawRoundedRect(r, 4, 4)
-        except Exception:
-            painter.setBrush(Qt.BrushStyle.NoBrush)
-    if not getattr(shape, "has_text_frame", False) or not shape.has_text_frame:
-        return
-    y = r.y() + 4
-    default_pt = 40 if kind == "title" else (20 if kind == "body" else 18)
-    for para in shape.text_frame.paragraphs:
-        text = "".join(run.text for run in para.runs) or para.text
-        if not text.strip():
-            y += default_pt * 12700 * k * 0.6
-            continue
-        size = default_pt
-        bold = kind == "title"
-        color = accent if kind == "title" else dark
-        if para.runs:
-            f = para.runs[0].font
-            if f.size is not None:
-                size = f.size.pt
-            if f.bold is not None:
-                bold = f.bold
-            color = _rgb(f, color)
-        px = max(4.0, size * 12700 * k)
-        font = QFont("Liberation Sans")
-        font.setPixelSize(int(round(px)))
-        font.setBold(bold)
-        painter.setFont(font)
-        painter.setPen(color)
-        indent = 0
-        if kind == "body":
-            bullet = QRectF(r.x() + 4, y, px, px * 1.3)
-            painter.setPen(accent)
-            painter.drawText(bullet, int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop), "•")
-            painter.setPen(color)
-            indent = px * 0.9 + (para.level or 0) * px
-        area = QRectF(r.x() + 4 + indent, y, max(10.0, r.width() - 8 - indent), r.bottom() - y + px * 4)
-        flags = int(Qt.TextFlag.TextWordWrap | Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
-        used = QFontMetricsF(font).boundingRect(area, flags, text)
-        painter.drawText(area, flags, text)
-        y += used.height() + px * 0.3
-
-
-def _table(painter, table, r, k, dark, light, accent):
-    cols = [c.width * k for c in table.columns]
-    rows = [row.height * k for row in table.rows]
-    total_w = sum(cols) or r.width()
-    cols = [c * r.width() / total_w for c in cols]
-    y = r.y()
-    font = QFont("Liberation Sans")
-    font.setPixelSize(max(4, int(min(rows) * 0.38)) if rows else 10)
-    painter.setFont(font)
-    band = QColor(accent.red(), accent.green(), accent.blue(), 28)
-    for ri, row in enumerate(table.rows):
-        x = r.x()
-        for ci, cell in enumerate(row.cells):
-            if ci >= len(cols):
-                break
-            cr = QRectF(x, y, cols[ci], rows[ri])
-            painter.fillRect(cr, accent if ri == 0 else (band if ri % 2 == 0 else light))
-            painter.setPen(QPen(QColor("#FFFFFF") if ri == 0 else dark.lighter(250), 0.6))
-            painter.drawRect(cr)
-            painter.setPen(light if ri == 0 else dark)
-            painter.drawText(cr.adjusted(4, 0, -4, 0), int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft), cell.text)
-            x += cols[ci]
-        y += rows[ri]
 
 
 def thumbnail(deck, index, width=176):

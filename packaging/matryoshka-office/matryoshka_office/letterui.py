@@ -207,6 +207,14 @@ class LetterArea(QWidget):
         from .ui import target
         return target(self.session.doc)
 
+    def set_read_only(self, on):
+        if hasattr(self, "page") and hasattr(self.page, "set_read_only"):
+            self.page.set_read_only(on)
+        elif hasattr(self, "view") and hasattr(self.view, "set_read_only"):
+            self.view.set_read_only(on)
+        if hasattr(self, "ruler") and self.ruler is not None:
+            self.ruler.setVisible(not on)
+
     def reload(self):
         if self.stack.currentWidget() is self.pages:
             self.pages.reload()

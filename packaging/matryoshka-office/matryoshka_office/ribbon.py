@@ -300,6 +300,12 @@ class QuickBar(QWidget):
         self.search.mousePressEvent = lambda _e: window._commands(self.search.text())
         row.addWidget(self.search)
         row.addStretch(1)
+        self.view_btn = QToolButton()
+        self.view_btn.setObjectName("Quick")
+        self.view_btn.setText("Просмотр")
+        self.view_btn.setToolTip("Режим просмотра без панелей правки (F9)")
+        self.view_btn.clicked.connect(window.toggle_view_mode)
+        row.addWidget(self.view_btn)
         for key, tip, slot in (("dark", "Сменить тему: светлая / тёмная", window.toggle_theme),
                                ("panel", "Показать или скрыть помощника ИИ", window.toggle_assistant)):
             b = _tool(key, "", tip)

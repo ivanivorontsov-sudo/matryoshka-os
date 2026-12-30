@@ -6,11 +6,13 @@
 и «Презентации» не открываются: кнопка падает до показа редактора.
 """
 
+import base64
 import json
 import os
+import posixpath
 import tempfile
 
-from . import ooxml, wedit, wtools
+from . import ooxml, slideview, wedit, wstyles, wtools
 
 _DOC = None
 _KIND = None
@@ -122,8 +124,151 @@ def _style(p):
     return node.get(ooxml.w("val")) or ""
 
 
+def _doc_comments():
+    out = {}
+    root = _DOC.xml("word/comments.xml")
+    if root is None:
+        return out
+    for cm in root.findall(ooxml.w("comment")):
+        cid = cm.get(ooxml.w("id"))
+        if cid is None:
+            continue
+        txt = "".join(t.text or "" for t in cm.iter(ooxml.w("t"))).strip()
+        out[str(cid)] = {
+            "id": str(cid),
+            "author": cm.get(ooxml.w("author")) or "Автор",
+            "date": (cm.get(ooxml.w("date")) or "")[:10],
+            "text": txt,
+        }
+    return out
+
+
+def _doc_rels():
+    out = {}
+    root = _DOC.xml("word/_rels/document.xml.rels")
+    if root is None:
+        return out
+    for rel in root:
+        rid = rel.get("Id")
+        tgt = rel.get("Target")
+        if rid and tgt and rel.get("TargetMode") != "External":
+            part = tgt.lstrip("/") if tgt.startswith("/") else posixpath.normpath(posixpath.join("word", tgt))
+            out[rid] = part
+    return out
+
+
+def _para_runs_and_media(p, p_style, styles, rels):
+    runs = []
+    images = []
+    w_r = ooxml.w("r")
+    w_t = ooxml.w("t")
+    w_br = ooxml.w("br")
+    w_tab = ooxml.w("tab")
+    w_rpr = ooxml.w("rPr")
+    w_hl = ooxml.w("hyperlink")
+    w_ins = ooxml.w("ins")
+    a_blip = "{%s}blip" % ooxml.A
+    r_embed = "{%s}embed" % ooxml.R
+    def collect_r(r_el):
+        rprops = styles.run_props(p_style, r_el.find(w_rpr))
+        buf = []
+        for ch in r_el:
+            if ch.tag == w_t:
+                buf.append(ch.text or "")
+            elif ch.tag == w_tab:
+                buf.append("\t")
+            elif ch.tag == w_br:
+                buf.append("\n")
+        for blip in r_el.iter(a_blip):
+            rid = blip.get(r_embed)
+            part = rels.get(rid) if rid else None
+            if part and part in _DOC.parts:
+                raw = _DOC.parts[part]
+                ext = os.path.splitext(part)[1].lower().lstrip(".")
+                mime = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif", "webp": "image/webp"}.get(ext, "image/png")
+                images.append("data:%s;base64,%s" % (mime, base64.b64encode(raw).decode("ascii")))
+        txt = "".join(buf)
+        if txt and not rprops.get("hidden"):
+            runs.append({
+                "text": txt,
+                "family": rprops.get("family") or "Liberation Serif",
+                "size": round(float(rprops.get("size") or 11.0), 2),
+                "bold": bool(rprops.get("bold")),
+                "italic": bool(rprops.get("italic")),
+                "underline": bool(rprops.get("underline")),
+                "strike": bool(rprops.get("strike") or rprops.get("dstrike")),
+                "color": rprops.get("color"),
+                "highlight": rprops.get("highlight"),
+                "shd": rprops.get("shd"),
+                "vert": rprops.get("vert"),
+                "caps": bool(rprops.get("caps")),
+            })
+    for ch in p:
+        if ch.tag == w_r:
+            collect_r(ch)
+        elif ch.tag in (w_hl, w_ins):
+            for sub in ch:
+                if sub.tag == w_r:
+                    collect_r(sub)
+    return runs, images
+
+
 def _letter_view(message):
-    paragraphs = [{"index": i, "text": wedit.para_text(p), "style": _style(p)} for i, p in enumerate(_DOC.paragraphs())]
+    styles = wstyles.Styles(_DOC)
+    comment_map = _doc_comments()
+    rels = _doc_rels()
+    paragraphs = []
+    comments_out = []
+    seen_cids = set()
+    w_crs = ooxml.w("commentRangeStart")
+    w_cref = ooxml.w("commentReference")
+    w_id = ooxml.w("id")
+    for i, p in enumerate(_DOC.paragraphs()):
+        pprops = styles.para_props(p)
+        style_id = _style(p) or pprops.get("style") or ""
+        runs, images = _para_runs_and_media(p, pprops.get("style"), styles, rels)
+        cids = []
+        for el in p.iter(w_crs, w_cref):
+            cid = el.get(w_id)
+            if cid is not None and str(cid) in comment_map and str(cid) not in cids:
+                cids.append(str(cid))
+                if str(cid) not in seen_cids:
+                    seen_cids.add(str(cid))
+                    cm = dict(comment_map[str(cid)])
+                    cm["para_index"] = i
+                    comments_out.append(cm)
+        borders = {}
+        for side, bd in (pprops.get("borders") or {}).items():
+            if bd:
+                borders[side] = {
+                    "color": bd.get("color") or "000000",
+                    "width": round(float(bd.get("width") or 0.75), 2),
+                    "space": round(float(bd.get("space") or 0.0), 2),
+                    "style": bd.get("style") or "single",
+                }
+        paragraphs.append({
+            "index": i,
+            "text": wedit.para_text(p),
+            "style": style_id,
+            "jc": pprops.get("jc") or "left",
+            "ind_left": round(float(pprops.get("ind_left") or 0.0), 2),
+            "ind_right": round(float(pprops.get("ind_right") or 0.0), 2),
+            "ind_first": round(float(pprops.get("ind_first") or 0.0), 2),
+            "before": round(float(pprops.get("before") or 0.0), 2),
+            "after": round(float(pprops.get("after") or 0.0), 2),
+            "line": round(float(pprops.get("line") or 1.15), 2),
+            "shd": pprops.get("shd"),
+            "borders": borders,
+            "outline": pprops.get("outline"),
+            "runs": runs,
+            "images": images,
+            "comment_ids": cids,
+        })
+    for cid, cm in comment_map.items():
+        if cid not in seen_cids:
+            entry = dict(cm)
+            entry["para_index"] = -1
+            comments_out.append(entry)
     tables = []
     for i in range(len(_DOC.tables())):
         grid, _merges = _DOC.table_matrix(i)
@@ -131,7 +276,7 @@ def _letter_view(message):
     text = "\n".join(item["text"] for item in paragraphs)
     return {
         "kind": "letter", "name": _NAME, "message": message,
-        "paragraphs": paragraphs, "tables": tables,
+        "paragraphs": paragraphs, "tables": tables, "comments": comments_out,
         "statistics": wtools.count_text(text),
     }
 
@@ -164,12 +309,8 @@ def _book_view(message):
 
 def _deck_view(message):
     slides = []
-    for i, slide in enumerate(_DOC.prs.slides):
-        shapes = []
-        for shape in slide.shapes:
-            if getattr(shape, "has_text_frame", False) and shape.has_text_frame:
-                shapes.append({"text": shape.text_frame.text or ""})
-        slides.append({"index": i, "shapes": shapes})
+    for i in range(len(_DOC.prs.slides)):
+        slides.append(slideview.extract_slide(_DOC, i, include_blobs=False, include_data_uri=True))
     return {"kind": "deck", "name": _NAME, "message": message, "slides": slides}
 
 
@@ -405,7 +546,8 @@ def sync_letter(args):
         if i < len(existing):
             if wedit.para_text(existing[i]) != text:
                 doc.set_paragraph_text(i, text)
-            if style and _style(existing[i]) != style:
+            orig_style = _style(existing[i])
+            if style and style != orig_style and item.get("style_changed"):
                 doc.set_style(i, style)
         else:
             doc.insert_paragraph(i, text, style=style or None)
